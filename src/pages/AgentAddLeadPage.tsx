@@ -14,7 +14,7 @@ interface AgentAddLeadPageProps {
 }
 
 export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
-  const { snapshot, createLead, findDuplicateLeadsByMobile } = useAgentData();
+  const { snapshot, createLead, createFollowUp, findDuplicateLeadsByMobile } = useAgentData();
   const { notify } = useAdminData();
 
   const activeProducts = snapshot.products.filter((p) => p.status === 'active');
@@ -38,6 +38,8 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
   const [leadSource, setLeadSource] = useState<LeadSource>('Referral');
   const [expectedPremium, setExpectedPremium] = useState('0');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [nextFollowUpDate, setNextFollowUpDate] = useState('');
+  const [nextFollowUpTime, setNextFollowUpTime] = useState('10:00');
   const [notes, setNotes] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -121,7 +123,32 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
         return;
       }
 
-      notify('success', 'Customer added', res.message ?? 'Lead saved to Supabase.');
+      if (nextFollowUpDate) {
+        const fuRes = await createFollowUp({
+          leadId: res.data.id,
+          followUpDate: nextFollowUpDate,
+          followUpTime: nextFollowUpTime || '10:00',
+          purpose: 'Initial follow-up',
+          notes: 'Scheduled when lead was created.',
+        });
+        if (!fuRes.ok) {
+          notify(
+            'warning',
+            'Customer added (follow-up not scheduled)',
+            fuRes.error
+          );
+          onNavigate('agent-leads');
+          return;
+        }
+      }
+
+      notify(
+        'success',
+        'Customer added',
+        nextFollowUpDate
+          ? 'Lead saved and initial follow-up scheduled in Supabase.'
+          : (res.message ?? 'Lead saved to Supabase.')
+      );
       onNavigate('agent-leads');
     } finally {
       setIsSubmitting(false);
@@ -386,6 +413,36 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
               maxLength={10}
               value={pinCode}
               onChange={(e) => setPinCode(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-next-followup" className="agent-form-label">
+              Next Follow-up Date (IST)
+            </label>
+            <input
+              id="lead-next-followup"
+              type="date"
+              className="admin-input"
+              value={nextFollowUpDate}
+              onChange={(e) => setNextFollowUpDate(e.target.value)}
+            />
+            <span className="agent-form-hint">
+              Optional — automatically schedules a pending follow-up reminder.
+            </span>
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-next-followup-time" className="agent-form-label">
+              Follow-up Time (IST)
+            </label>
+            <input
+              id="lead-next-followup-time"
+              type="time"
+              className="admin-input"
+              disabled={!nextFollowUpDate}
+              value={nextFollowUpTime}
+              onChange={(e) => setNextFollowUpTime(e.target.value)}
             />
           </div>
 

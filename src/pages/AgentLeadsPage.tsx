@@ -12,6 +12,7 @@ import {
   formatIstDate,
   formatIstDateTime,
   formatTime12h,
+  getFollowUpBucket,
   isLeadStale,
   istLocalInputToUtcIso,
   utcIsoToIstLocalInput,
@@ -90,6 +91,23 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
     for (const v of snapshot.visits) m.set(v.leadId, (m.get(v.leadId) ?? 0) + 1);
     return m;
   }, [snapshot.visits]);
+
+  const nextFollowUpByLead = useMemo(() => {
+    const m = new Map<string, { date: string; time: string; overdue: boolean }>();
+    for (const f of snapshot.followUps) {
+      if (f.status !== 'pending') continue;
+      const cur = m.get(f.leadId);
+      const key = `${f.followUpDate} ${f.followUpTime}`;
+      if (!cur || key < `${cur.date} ${cur.time}`) {
+        m.set(f.leadId, {
+          date: f.followUpDate,
+          time: f.followUpTime,
+          overdue: getFollowUpBucket(f.followUpDate, f.followUpTime) === 'overdue',
+        });
+      }
+    }
+    return m;
+  }, [snapshot.followUps]);
 
   const filteredLeads = useMemo(() => {
     const list = snapshot.leads.filter((lead) => {
@@ -295,6 +313,7 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
                   <th>Stage</th>
                   <th>Source</th>
                   <th>Premium</th>
+                  <th>Next Follow-up</th>
                   <th>Created</th>
                   <th>Actions</th>
                 </tr>
@@ -346,6 +365,17 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
                       </td>
                       <td>{lead.leadSource}</td>
                       <td>{formatInrCurrency(premium)}</td>
+                      <td>
+                        {(() => {
+                          const nf = nextFollowUpByLead.get(lead.id);
+                          if (!nf) return <span style={{ color: 'var(--neutral-400)' }}>—</span>;
+                          return (
+                            <span className={nf.overdue ? 'pill pill--lost' : 'pill pill--open'}>
+                              {formatIstDate(nf.date)}
+                            </span>
+                          );
+                        })()}
+                      </td>
                       <td>{formatIstDate(lead.createdAt)}</td>
                       <td>
                         <div className="agent-row-actions">

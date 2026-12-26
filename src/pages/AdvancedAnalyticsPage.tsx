@@ -279,6 +279,20 @@ export function AdvancedAnalyticsPage() {
   const agentRows = useMemo(() => groupBy((l) => l.agentId), [groupBy]);
   const doRows = useMemo(() => groupBy((l) => l.doId), [groupBy]);
 
+  const funnelRows = useMemo(() => {
+    const total = filteredLeads.length;
+    return data.stages.map((stage) => {
+      const count = filteredLeads.filter((l) => l.stageId === stage.id).length;
+      return {
+        id: stage.id,
+        name: stage.name,
+        classification: stage.classification,
+        count,
+        pct: total > 0 ? Math.round((count / total) * 100) : 0,
+      };
+    });
+  }, [data.stages, filteredLeads]);
+
   const sourceBreakdown: AnalyticsBreakdownRow[] = useMemo(() => {
     const map = new Map<string, number>();
     for (const l of filteredLeads) map.set(l.leadSource, (map.get(l.leadSource) ?? 0) + 1);
@@ -453,16 +467,75 @@ export function AdvancedAnalyticsPage() {
         ) : <p className="agent-form-hint">No leads match the selected filters.</p>}
       </section>
 
+      <section className="panel">
+        <div className="panel__header">
+          <h3 className="panel__title">Conversion Funnel</h3>
+          <p className="panel__subtitle">Current stage distribution across ordered stages ({filteredLeads.length} matching leads)</p>
+        </div>
+        {funnelRows.length > 0 && filteredLeads.length > 0 ? (
+          <div className="agent-perf-card">
+            {funnelRows.map((row) => (
+              <div key={row.id} className="agent-perf-row">
+                <div className="agent-perf-row__top">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDrilldown({
+                        title: `Stage: ${row.name} (${row.count})`,
+                        leads: filteredLeads.filter((l) => l.stageId === row.id),
+                      })
+                    }
+                    style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, color: 'var(--blue-700)' }}
+                  >
+                    {row.name}
+                  </button>
+                  <span>{row.count} lead{row.count === 1 ? '' : 's'} ({row.pct}%)</span>
+                </div>
+                <div className="agent-progress-track">
+                  <div
+                    className={`agent-progress-fill${row.classification === 'WON' ? ' agent-progress-fill--complete' : ''}`}
+                    style={{
+                      width: `${Math.max(row.count > 0 ? 4 : 0, row.pct)}%`,
+                      ...(row.classification === 'LOST' ? { backgroundColor: 'var(--red-600)' } : {}),
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : <p className="agent-form-hint">No leads in the selected range to build the funnel.</p>}
+      </section>
+
       <div className="dashboard-grid">
         <section className="panel">
-          <div className="panel__header"><h3 className="panel__title">Agent-wise Performance</h3></div>
+          <div className="panel__header"><h3 className="panel__title">Agent Ranking &amp; Performance</h3></div>
           {agentRows.length > 0 ? (
             <div className="agent-table-wrap">
               <table className="agent-table">
-                <thead><tr><th>Agent</th><th>Leads</th><th>Policies</th><th>Conv. %</th><th>Premium</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Agent</th><th>Leads</th><th>Policies</th><th>Conv. %</th><th>Premium</th></tr></thead>
                 <tbody>
-                  {agentRows.map((r) => (
-                    <tr key={r.id}><td><strong>{r.name}</strong></td><td>{r.leadsCount}</td><td>{r.policiesCount}</td><td>{r.conversionPct}%</td><td>{formatInrCurrency(r.premiumAmount)}</td></tr>
+                  {agentRows.map((r, idx) => (
+                    <tr key={r.id}>
+                      <td><span className={`pill ${idx === 0 ? 'pill--active' : 'pill--open'}`}>#{idx + 1}</span></td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDrilldown({
+                              title: `Agent: ${r.name} (${r.leadsCount})`,
+                              leads: filteredLeads.filter((l) => l.agentId === r.id),
+                            })
+                          }
+                          style={{ all: 'unset', cursor: 'pointer', fontWeight: 700, color: 'var(--blue-700)' }}
+                        >
+                          {r.name}
+                        </button>
+                      </td>
+                      <td>{r.leadsCount}</td>
+                      <td>{r.policiesCount}</td>
+                      <td>{r.conversionPct}%</td>
+                      <td>{formatInrCurrency(r.premiumAmount)}</td>
+                    </tr>
                   ))}
                 </tbody>
               </table>

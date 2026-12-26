@@ -49,6 +49,7 @@ import { ManageLeadStagesPage } from './pages/ManageLeadStagesPage';
 import { ManageLeadSourcesPage } from './pages/ManageLeadSourcesPage';
 import { AdminTargetsPage } from './pages/AdminTargetsPage';
 import { AdminMeetingsPage } from './pages/AdminMeetingsPage';
+import { LeadDetailPage } from './pages/LeadDetailPage';
 import { ManageProductsPage } from './pages/ManageProductsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { SectionPlaceholderPage } from './pages/SectionPlaceholderPage';
@@ -631,6 +632,23 @@ function AppShell() {
           onGoToOwnDashboard={(path) => navigate(path, { replace: true })}
         >
           <AdvancedAnalyticsPage />
+        </ProtectedRoute>
+      );
+    }
+
+    if (pathname.startsWith('/leads/') && pathname.length > '/leads/'.length) {
+      const leadId = decodeURIComponent(pathname.slice('/leads/'.length).split('/')[0] ?? '');
+      return (
+        <ProtectedRoute
+          allowedRoles={['master_admin', 'development_officer', 'agent']}
+          currentPath={pathname}
+          onRedirectToLogin={handleRedirectToLogin}
+          onGoToOwnDashboard={(path) => navigate(path, { replace: true })}
+        >
+          <LeadDetailPage
+            leadId={leadId}
+            onBack={() => navigate(user ? user.dashboardPath : '/login')}
+          />
         </ProtectedRoute>
       );
     }

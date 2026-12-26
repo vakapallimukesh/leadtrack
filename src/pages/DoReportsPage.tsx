@@ -1,11 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import type { DoAgent } from '../types/do';
 import { useDoData } from '../hooks/useDoData';
+import { downloadCsv } from '../utils/csvExport';
 import {
   formatInrCurrency,
+  formatIstDate,
   formatIstMonthLabel,
+  getIstDateKeyFromIso,
   getRecentIstMonthOptions,
+  isLeadStale,
 } from '../utils/istDate';
 import { AlertCircleIcon, InboxEmptyIcon } from '../components/Icons';
+import { Modal } from '../components/Modal';
 import './AdminShared.css';
 import './DoDashboard.css';
 import './DoReports.css';
@@ -13,6 +19,31 @@ import './DoReports.css';
 export function DoReportsPage() {
   const { snapshot, monthKey, isLoading, setMonthKey } = useDoData();
   const monthOptions = useMemo(() => getRecentIstMonthOptions(12), []);
+  const [selectedAgent, setSelectedAgent] = useState<DoAgent | null>(null);
+
+  const selectedAgentLeads = useMemo(
+    () =>
+      selectedAgent
+        ? snapshot.leads.filter((l) => l.agentId === selectedAgent.id)
+        : [],
+    [selectedAgent, snapshot.leads]
+  );
+
+  const exportAgentLeadsCsv = () => {
+    if (!selectedAgent) return;
+    downloadCsv(
+      `leadtrack-agent-${selectedAgent.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${getIstDateKeyFromIso(new Date().toISOString())}.csv`,
+      ['Prospect Name', 'Classification', 'Actual Premium', 'Stale (14d+)', 'Policy Issued (IST)', 'Created (IST)'],
+      selectedAgentLeads.map((l) => [
+        l.prospectName,
+        l.stageClassification,
+        l.premiumAmount,
+        isLeadStale(l.stageClassification, l.lastActivityAt) ? 'Yes' : 'No',
+        l.policyIssuedAt ? getIstDateKeyFromIso(l.policyIssuedAt) : '',
+        getIstDateKeyFromIso(l.createdAt),
+      ])
+    );
+  };
 
   const maxLeads = Math.max(
     1,
@@ -104,7 +135,7 @@ export function DoReportsPage() {
         <div className="admin-mini-stat">
           <span className="admin-mini-stat__label">Meetings Held</span>
           <span className="admin-mini-stat__value">{totals.meetings}</span>
-          <span className="admin-mini-stat__note">Completed status</span>
+          <span className="admin-mini-stat__note">Visits + completed DO meetings</span>
         </div>
         <div className="admin-mini-stat">
           <span className="admin-mini-stat__label">Policies Issued</span>
@@ -161,7 +192,7 @@ export function DoReportsPage() {
               <div>
                 <h3 className="chart-card__title">Meetings Held by Agent</h3>
                 <p className="chart-card__subtitle">
-                  Completed · {formatIstMonthLabel(monthKey)} (IST)
+                  Visits + completed DO meetings · {formatIstMonthLabel(monthKey)} (IST)
                 </p>
               </div>
               <div className="chart-bars">
@@ -251,14 +282,23 @@ export function DoReportsPage() {
                     <th>Actual Premium</th>
                     <th>Premium Target</th>
                     <th>Achievement</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {snapshot.performance.map((row) => (
                     <tr key={row.agent.id}>
                       <td>
-                        <p className="admin-cell-title">{row.agent.fullName}</p>
-                        <p className="admin-cell-sub">{row.agent.email}</p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAgent(row.agent)}
+                          style={{ all: 'unset', cursor: 'pointer', textAlign: 'start' }}
+                        >
+                          <p className="admin-cell-title" style={{ color: 'var(--blue-700)' }}>
+                            {row.agent.fullName}
+                          </p>
+                          <p className="admin-cell-sub">{row.agent.email}</p>
+                        </button>
                       </td>
                       <td>
                         {row.leads.actual} / {row.leads.target}
@@ -284,6 +324,15 @@ export function DoReportsPage() {
                           {row.premium.achievementPct}%
                         </span>
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-secondary btn-secondary--sm"
+                          onClick={() => setSelectedAgent(row.agent)}
+                        >
+                          View Leads
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -306,6 +355,65 @@ export function DoReportsPage() {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(selectedAgent)}
+        title={selectedAgent ? `Leads — ${selectedAgent.fullName}` : 'Agent Leads'}
+        subtitle={selectedAgent ? `${selectedAgentLeads.length} total lead(s) assigned` : undefined}
+        size="lg"
+        onClose={() => setSelectedAgent(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={selectedAgentLeads.length === 0}
+              onClick={exportAgentLeadsCsv}
+            >
+              Export CSV ({selectedAgentLeads.length})
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setSelectedAgent(null)}>
+              Close
+            </button>
+          </>
+        }
+      >
+        {selectedAgentLeads.length > 0 ? (
+          <div className="agent-table-wrap">
+            <table className="agent-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Status</th>
+                  <th>Actual Premium</th>
+                  <th>Policy Issued (IST)</th>
+                  <th>Created (IST)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedAgentLeads.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      <strong>{l.prospectName}</strong>
+                      {isLeadStale(l.stageClassification, l.lastActivityAt) && (
+                        <span className="pill pill--lost" style={{ marginLeft: '0.35rem', fontSize: '0.68rem' }}>
+                          Stale 14d+
+                        </span>
+                      )}
+                    </td>
+                    <td>{l.stageClassification}</td>
+                    <td>{formatInrCurrency(l.premiumAmount)}</td>
+                    <td>{l.policyIssuedAt ? formatIstDate(l.policyIssuedAt) : '—'}</td>
+                    <td>{formatIstDate(l.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="agent-form-hint">No leads assigned to this agent yet.</p>
+        )}
+      </Modal>
     </div>
   );
 }
