@@ -18,8 +18,15 @@ import { AgentDataProvider } from './context/AgentDataContext';
 import { DoDataProvider } from './context/DoDataContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { useAdminData } from './hooks/useAdminData';
+import { useAgentData } from './hooks/useAgentData';
 import { useAuth } from './hooks/useAuth';
 import { useRouter } from './hooks/useRouter';
+import {
+  clearCatalogCacheForUser,
+  clearQueuedLeadsForUser,
+  getUnsyncedCountForUser,
+} from './services/offlineLeadQueue';
+import { Modal } from './components/Modal';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastContainer } from './components/ToastContainer';
 import { DashboardLayout } from './layouts/DashboardLayout';
@@ -153,11 +160,14 @@ function getActiveSectionFromPath(
 
 function AppShell() {
   const { user, isAuthenticated, isInitializing, logout } = useAuth();
-  const { toasts, dismissToast } = useAdminData();
+  const { toasts, dismissToast, notify } = useAdminData();
+  const { syncOfflineLeads } = useAgentData();
   const { pathname, navigate } = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [logoutWarnCount, setLogoutWarnCount] = useState(0);
+  const [isHandlingLogout, setIsHandlingLogout] = useState(false);
 
   const handleRedirectToLogin = useCallback(
     (message: string) => {
@@ -245,12 +255,49 @@ function AppShell() {
     navigate(SECTION_PATHS[section]);
   };
 
-  const handleLogoutClick = async () => {
+  const finishLogout = async (discardUserQueue: boolean) => {
+    const uid = user?.id ?? null;
+    if (uid) {
+      await clearCatalogCacheForUser(uid);
+      if (discardUserQueue) {
+        await clearQueuedLeadsForUser(uid);
+      }
+    }
+    setLogoutWarnCount(0);
     await logout();
     setSearchQuery('');
     setStatusNotice(null);
     setLoginNotice('You have been signed out.');
     navigate('/login', { replace: true });
+  };
+
+  const handleLogoutClick = async () => {
+    if (user?.role === 'agent') {
+      const unsynced = await getUnsyncedCountForUser(user.id);
+      if (unsynced > 0) {
+        setLogoutWarnCount(unsynced);
+        return;
+      }
+    }
+    await finishLogout(false);
+  };
+
+  const handleSyncThenLogout = async () => {
+    if (!user) return;
+    setIsHandlingLogout(true);
+    try {
+      const summary = await syncOfflineLeads();
+      const remaining = await getUnsyncedCountForUser(user.id);
+      if (remaining === 0) {
+        notify('success', 'Offline leads synced', summary.message);
+        await finishLogout(false);
+      } else {
+        setLogoutWarnCount(remaining);
+        notify('warning', 'Some leads could not sync', summary.message);
+      }
+    } finally {
+      setIsHandlingLogout(false);
+    }
   };
 
   if (isInitializing) {
@@ -746,6 +793,50 @@ function AppShell() {
       </DashboardLayout>
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      <Modal
+        isOpen={logoutWarnCount > 0}
+        title="Unsynced Offline Leads"
+        subtitle={`You have ${logoutWarnCount} unsynced lead${logoutWarnCount === 1 ? '' : 's'} saved on this device.`}
+        size="sm"
+        onClose={() => {
+          if (!isHandlingLogout) setLogoutWarnCount(0);
+        }}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isHandlingLogout}
+              onClick={() => setLogoutWarnCount(0)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isHandlingLogout}
+              onClick={() => void finishLogout(true)}
+            >
+              Discard &amp; Log Out
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={isHandlingLogout}
+              onClick={() => void handleSyncThenLogout()}
+            >
+              {isHandlingLogout ? 'Syncing...' : 'Sync Now & Log Out'}
+            </button>
+          </>
+        }
+      >
+        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', lineHeight: 1.55 }}>
+          If you log out before syncing, these leads will <strong>not</strong> sync under
+          another user&apos;s account. Sync now while online, keep them safely by cancelling,
+          or knowingly discard them to clear this device for the next user.
+        </p>
+      </Modal>
     </>
   );
 }

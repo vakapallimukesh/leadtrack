@@ -27,14 +27,37 @@ import type {
 } from '../types/agent';
 import { useAuth } from '../hooks/useAuth';
 import { agentDataService } from '../services/agentDataService';
+import {
+  discardQueuedLeadForUser,
+  enqueueOfflineLead,
+  listQueuedLeadsForUser,
+  loadCatalogCache,
+  saveCatalogCache,
+  subscribeOfflineQueue,
+  syncQueuedLeadsForUser,
+  updateQueuedLead,
+  type OfflineLeadPayload,
+  type QueuedOfflineLead,
+  type SyncBatchSummary,
+} from '../services/offlineLeadQueue';
 import { getCurrentIstMonthKey } from '../utils/istDate';
 
 export interface AgentDataContextValue {
   readonly snapshot: AgentSnapshot;
   readonly monthKey: string;
   readonly isLoading: boolean;
+  readonly offlineQueue: readonly QueuedOfflineLead[];
+  readonly isSyncingOffline: boolean;
+  readonly cachedDoId: string | null;
   readonly setMonthKey: (monthKey: string) => void;
   readonly refresh: () => Promise<void>;
+  readonly syncOfflineLeads: () => Promise<SyncBatchSummary>;
+  readonly queueOfflineLead: (payload: OfflineLeadPayload) => Promise<QueuedOfflineLead>;
+  readonly editOfflineLead: (
+    clientRequestId: string,
+    payload: OfflineLeadPayload
+  ) => Promise<void>;
+  readonly discardOfflineLead: (clientRequestId: string) => Promise<void>;
   readonly findDuplicateLeadsByMobile: (
     mobileNumber: string,
     excludeLeadId?: string
@@ -130,11 +153,23 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
     createInitialSnapshot(getCurrentIstMonthKey())
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [offlineQueue, setOfflineQueue] = useState<readonly QueuedOfflineLead[]>([]);
+  const [isSyncingOffline, setIsSyncingOffline] = useState(false);
+  const [cachedDoId, setCachedDoId] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
 
   const isAgent = isAuthenticated && user?.role === 'agent';
   const agentId = isAgent && user ? user.id : null;
-  const doId = snapshot.profile?.assignedDoId ?? '';
+  const doId = snapshot.profile?.assignedDoId ?? cachedDoId ?? '';
+
+  const refreshQueue = useCallback(async (uid: string | null) => {
+    if (!uid) {
+      setOfflineQueue([]);
+      return;
+    }
+    const items = await listQueuedLeadsForUser(uid);
+    setOfflineQueue(items);
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!agentId) return;
@@ -144,7 +179,36 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
     try {
       const next = await agentDataService.loadSnapshot(agentId, monthKey);
       if (requestSeqRef.current !== seq) return;
-      setSnapshot(next);
+
+      const hasOnlineCatalog =
+        !next.error &&
+        (next.stages.length > 0 || next.products.length > 0 || next.leadSources.length > 0);
+
+      if (hasOnlineCatalog) {
+        setSnapshot(next);
+        setCachedDoId(next.profile?.assignedDoId ?? null);
+        void saveCatalogCache({
+          ownerUserId: agentId,
+          assignedDoId: next.profile?.assignedDoId ?? null,
+          stages: next.stages,
+          products: next.products,
+          leadSources: next.leadSources,
+        });
+      } else {
+        // Offline or network failure: load ONLY this user's cached reference catalog (ZERO leads!)
+        const cached = await loadCatalogCache(agentId);
+        if (cached) {
+          setCachedDoId(cached.assignedDoId);
+          setSnapshot({
+            ...next,
+            stages: next.stages.length > 0 ? next.stages : cached.stages,
+            products: next.products.length > 0 ? next.products : cached.products,
+            leadSources: next.leadSources.length > 0 ? next.leadSources : cached.leadSources,
+          });
+        } else {
+          setSnapshot(next);
+        }
+      }
     } finally {
       if (requestSeqRef.current === seq) {
         setIsLoading(false);
@@ -152,15 +216,93 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
     }
   }, [agentId, monthKey]);
 
+  const syncOfflineLeads = useCallback(async (): Promise<SyncBatchSummary> => {
+    if (!agentId) {
+      return {
+        synced: 0,
+        alreadySynced: 0,
+        duplicateBlocked: 0,
+        keptForRetry: 0,
+        message: 'Not signed in as an agent.',
+      };
+    }
+    setIsSyncingOffline(true);
+    try {
+      const summary = await syncQueuedLeadsForUser(agentId);
+      await refreshQueue(agentId);
+      if (summary.synced > 0 || summary.alreadySynced > 0) {
+        await refresh();
+      }
+      return summary;
+    } finally {
+      setIsSyncingOffline(false);
+    }
+  }, [agentId, refreshQueue, refresh]);
+
+  const queueOfflineLead = useCallback(
+    async (payload: OfflineLeadPayload): Promise<QueuedOfflineLead> => {
+      if (!agentId) {
+        throw new Error('Not signed in as an agent.');
+      }
+      const item = await enqueueOfflineLead(agentId, doId, payload);
+      await refreshQueue(agentId);
+      return item;
+    },
+    [agentId, doId, refreshQueue]
+  );
+
+  const editOfflineLead = useCallback(
+    async (clientRequestId: string, payload: OfflineLeadPayload) => {
+      if (!agentId) return;
+      await updateQueuedLead(agentId, clientRequestId, {
+        payload,
+        status: 'pending',
+        errorMessage: 'Updated — ready to retry sync.',
+      });
+      await refreshQueue(agentId);
+    },
+    [agentId, refreshQueue]
+  );
+
+  const discardOfflineLead = useCallback(
+    async (clientRequestId: string) => {
+      if (!agentId) return;
+      await discardQueuedLeadForUser(agentId, clientRequestId);
+      await refreshQueue(agentId);
+    },
+    [agentId, refreshQueue]
+  );
+
   useEffect(() => {
     if (!agentId) {
       requestSeqRef.current += 1;
       setSnapshot(createInitialSnapshot(monthKey));
+      setOfflineQueue([]);
+      setCachedDoId(null);
       setIsLoading(false);
       return;
     }
+    void refreshQueue(agentId);
     void refresh();
-  }, [agentId, monthKey, refresh]);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      void syncOfflineLeads();
+    }
+  }, [agentId, monthKey, refresh, refreshQueue, syncOfflineLeads]);
+
+  useEffect(() => {
+    if (!agentId) return;
+    const unsub = subscribeOfflineQueue(() => {
+      void refreshQueue(agentId);
+    });
+    const onOnline = () => {
+      void syncOfflineLeads();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      unsub();
+      window.removeEventListener('online', onOnline);
+    };
+  }, [agentId, refreshQueue, syncOfflineLeads]);
 
   const findDuplicateLeadsByMobile = useCallback(
     (mobileNumber: string, excludeLeadId?: string): readonly AgentLead[] => {
@@ -284,8 +426,15 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
       snapshot,
       monthKey,
       isLoading,
+      offlineQueue,
+      isSyncingOffline,
+      cachedDoId,
       setMonthKey,
       refresh,
+      syncOfflineLeads,
+      queueOfflineLead,
+      editOfflineLead,
+      discardOfflineLead,
       findDuplicateLeadsByMobile,
       createLead,
       updateLead,
@@ -301,7 +450,14 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
       snapshot,
       monthKey,
       isLoading,
+      offlineQueue,
+      isSyncingOffline,
+      cachedDoId,
       refresh,
+      syncOfflineLeads,
+      queueOfflineLead,
+      editOfflineLead,
+      discardOfflineLead,
       findDuplicateLeadsByMobile,
       createLead,
       updateLead,

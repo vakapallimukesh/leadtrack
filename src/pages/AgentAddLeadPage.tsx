@@ -6,6 +6,7 @@ import { useAdminData } from '../hooks/useAdminData';
 import { useAgentData } from '../hooks/useAgentData';
 import { isValidEmail, isValidMobileNumber } from '../utils/validation';
 import { AlertCircleIcon } from '../components/Icons';
+import { OfflineSyncQueuePanel } from '../components/OfflineSyncQueuePanel';
 import './AdminShared.css';
 import './AgentDashboard.css';
 
@@ -14,7 +15,14 @@ interface AgentAddLeadPageProps {
 }
 
 export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
-  const { snapshot, createLead, createFollowUp, findDuplicateLeadsByMobile } = useAgentData();
+  const {
+    snapshot,
+    cachedDoId,
+    createLead,
+    createFollowUp,
+    queueOfflineLead,
+    findDuplicateLeadsByMobile,
+  } = useAgentData();
   const { notify } = useAdminData();
 
   const activeProducts = snapshot.products.filter((p) => p.status === 'active');
@@ -100,6 +108,53 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
 
     setIsSubmitting(true);
     try {
+      const offlinePayload = {
+        prospectName,
+        mobileNumber,
+        productId,
+        stageId,
+        email,
+        occupation,
+        area,
+        address,
+        city,
+        state,
+        pinCode,
+        leadSource,
+        expectedPremium: Number(expectedPremium) || 0,
+        dateOfBirth,
+        notes,
+        nextFollowUpDate: nextFollowUpDate || undefined,
+        nextFollowUpTime: nextFollowUpTime || '10:00',
+      };
+
+      const saveOffline = async () => {
+        await queueOfflineLead(offlinePayload);
+        notify(
+          'info',
+          'Saved offline',
+          'Lead queued strictly for your account. It will sync automatically once online.'
+        );
+        setProspectName('');
+        setMobileNumber('');
+        setEmail('');
+        setOccupation('');
+        setArea('');
+        setAddress('');
+        setCity('');
+        setState('');
+        setPinCode('');
+        setExpectedPremium('0');
+        setDateOfBirth('');
+        setNextFollowUpDate('');
+        setNotes('');
+      };
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await saveOffline();
+        return;
+      }
+
       const res = await createLead({
         prospectName,
         mobileNumber,
@@ -119,6 +174,10 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
       });
 
       if (!res.ok) {
+        if (/fetch|network|offline|timeout|failed to reach/i.test(res.error)) {
+          await saveOffline();
+          return;
+        }
         notify('error', 'Could not add customer', res.error);
         return;
       }
@@ -174,7 +233,9 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
         </button>
       </section>
 
-      {!snapshot.profile?.assignedDoId && snapshot.isConfigured && (
+      {!(snapshot.profile?.assignedDoId ?? cachedDoId) &&
+        snapshot.isConfigured &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false) && (
         <div className="agent-warning-banner agent-warning-banner--error" role="alert">
           <AlertCircleIcon size={18} />
           <span>
@@ -183,6 +244,19 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
           </span>
         </div>
       )}
+
+      {typeof navigator !== 'undefined' && navigator.onLine === false && (
+        <div className="agent-warning-banner" role="status">
+          <AlertCircleIcon size={18} />
+          <span>
+            <strong>You are offline.</strong> New leads will be saved safely in your
+            device&apos;s per-user queue using cached stages, sources, and products, and
+            synced exactly once when you reconnect.
+          </span>
+        </div>
+      )}
+
+      <OfflineSyncQueuePanel />
 
       <section className="panel">
         <form className="agent-form-grid" onSubmit={(e) => void handleSubmit(e)} noValidate>

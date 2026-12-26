@@ -1,9 +1,29 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../hooks/useAuth';
+import {
+  getUnsyncedCountForUser,
+  subscribeOfflineQueue,
+} from '../services/offlineLeadQueue';
 import './PwaUpdateBanner.css';
 
 export function PwaUpdateBanner() {
+  const { user } = useAuth();
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [unsyncedCount, setUnsyncedCount] = useState(0);
+
+  useEffect(() => {
+    const uid = user?.role === 'agent' ? user.id : null;
+    if (!uid) {
+      setUnsyncedCount(0);
+      return;
+    }
+    const refresh = () => {
+      void getUnsyncedCountForUser(uid).then(setUnsyncedCount);
+    };
+    refresh();
+    return subscribeOfflineQueue(refresh);
+  }, [user]);
 
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) {
@@ -59,7 +79,9 @@ export function PwaUpdateBanner() {
       <div className="pwa-update-banner__text">
         <span className="pwa-update-banner__title">New version available</span>
         <span className="pwa-update-banner__desc">
-          Refresh to load the latest LeadTrack update safely.
+          {unsyncedCount > 0
+            ? `Your ${unsyncedCount} unsynced offline lead${unsyncedCount === 1 ? '' : 's'} will be kept safely during the update.`
+            : 'Refresh to load the latest LeadTrack update safely.'}
         </span>
       </div>
       <div className="pwa-update-banner__actions">

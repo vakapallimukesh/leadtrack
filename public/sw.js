@@ -3,7 +3,7 @@
  * NEVER caches Supabase responses, API/Auth/Edge Function calls, non-GET requests,
  * or cross-origin private data.
  */
-const CACHE_NAME = 'leadtrack-shell-v1';
+const CACHE_NAME = 'leadtrack-shell-v2';
 const APP_SHELL = [
   '/',
   '/index.html',

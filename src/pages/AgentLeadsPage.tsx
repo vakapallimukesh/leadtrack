@@ -19,6 +19,7 @@ import {
 } from '../utils/istDate';
 import { InboxEmptyIcon, RefreshIcon } from '../components/Icons';
 import { Modal } from '../components/Modal';
+import { OfflineSyncQueuePanel } from '../components/OfflineSyncQueuePanel';
 import { StageChangeModal } from '../components/StageChangeModal';
 import './AdminShared.css';
 import './AgentDashboard.css';
@@ -242,6 +243,8 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
           </button>
         </div>
       </section>
+
+      <OfflineSyncQueuePanel />
 
       <section className="panel">
         <div className="agent-toolbar-row" style={{ marginBlockEnd: '1rem' }}>
