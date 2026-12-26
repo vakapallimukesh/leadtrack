@@ -1,0 +1,131 @@
+@layer components {
+  .do-config-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg);
+    background-color: var(--amber-50);
+    border: 1px solid var(--amber-200);
+    color: var(--amber-700);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  .do-config-alert--error {
+    background-color: var(--red-50);
+    border-color: var(--red-200);
+    color: var(--red-600);
+  }
+
+  .do-config-alert__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-inline-size: 0;
+  }
+
+  .do-config-alert__title {
+    font-weight: 700;
+  }
+
+  .do-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .do-month-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .do-meeting-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .do-meeting-item:last-child {
+    border-block-end: none;
+    padding-block-end: 0;
+  }
+
+  .do-meeting-item:first-child {
+    padding-block-start: 0;
+  }
+
+  .do-meeting-item__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .do-meeting-item__title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-heading);
+  }
+
+  .do-meeting-item__meta {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .do-perf-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .do-perf-row:last-child {
+    border-block-end: none;
+  }
+
+  .do-perf-row__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+    gap: var(--space-2);
+  }
+
+  .do-progress-track {
+    inline-size: 100%;
+    block-size: 0.5rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--neutral-100);
+    overflow: hidden;
+  }
+
+  .do-progress-fill {
+    block-size: 100%;
+    border-radius: var(--radius-pill);
+    background-color: var(--blue-600);
+    transition: width 220ms ease;
+  }
+
+  .do-progress-fill--complete {
+    background-color: var(--green-700);
+  }
+
+  @media (max-width: 72rem) {
+    .do-stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .do-stats-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

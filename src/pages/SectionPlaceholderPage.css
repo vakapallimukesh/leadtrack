@@ -1,0 +1,83 @@
+@layer components {
+  .placeholder-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-4);
+    max-inline-size: 44rem;
+    margin-inline: auto;
+    padding-block: clamp(var(--space-8), 5vw, var(--space-12));
+    padding-inline: clamp(var(--space-5), 4vw, var(--space-10));
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .placeholder-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 4rem;
+    block-size: 4rem;
+    border-radius: var(--radius-lg);
+    color: var(--color-brand);
+    background-color: var(--blue-50);
+    border: 1px solid var(--blue-200);
+  }
+
+  .placeholder-card__title {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text-heading);
+  }
+
+  .placeholder-card__desc {
+    max-inline-size: 34rem;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+  }
+
+  .placeholder-card__features {
+    inline-size: 100%;
+    max-inline-size: 28rem;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--color-border-strong);
+    background-color: var(--neutral-50);
+    text-align: start;
+  }
+
+  .placeholder-card__features-label {
+    margin-block-end: var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .placeholder-card__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .placeholder-card__list-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+  }
+
+  .placeholder-card__dot {
+    inline-size: 0.4rem;
+    block-size: 0.4rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-brand);
+    flex-shrink: 0;
+  }
+}

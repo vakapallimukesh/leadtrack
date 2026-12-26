@@ -1,0 +1,62 @@
+@layer components {
+  .access-denied {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-4);
+    max-inline-size: 40rem;
+    margin-inline: auto;
+    padding-block: clamp(var(--space-8), 5vw, var(--space-12));
+    padding-inline: clamp(var(--space-5), 4vw, var(--space-10));
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
+    border: 1px solid var(--red-200);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .access-denied__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 4rem;
+    block-size: 4rem;
+    border-radius: var(--radius-lg);
+    color: var(--red-600);
+    background-color: var(--red-50);
+    border: 1px solid var(--red-200);
+  }
+
+  .access-denied__title {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--color-text-heading);
+  }
+
+  .access-denied__desc {
+    max-inline-size: 32rem;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+  }
+
+  .access-denied__desc code {
+    padding-block: 0.1rem;
+    padding-inline: 0.35rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--neutral-100);
+    color: var(--color-text-heading);
+    font-size: 0.85em;
+  }
+
+  .access-denied__note {
+    max-inline-size: 32rem;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--color-border-strong);
+    background-color: var(--neutral-50);
+    font-size: var(--text-xs);
+    line-height: 1.55;
+    color: var(--color-text-secondary);
+  }
+}

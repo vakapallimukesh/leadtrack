@@ -1,0 +1,222 @@
+@layer reset, base, theme, components, utilities;
+
+@layer theme {
+  :root {
+    color-scheme: light;
+
+    /* Tier 1: Phase 2 CRM color palette tokens */
+    --blue-50: #eff6ff;
+    --blue-100: #dbeafe;
+    --blue-200: #bfdbfe;
+    --blue-300: #93c5fd;
+    --blue-400: #60a5fa;
+    --blue-500: #3b82f6;
+    --blue-600: #2563eb;
+    --blue-700: #1d4ed8;
+    --blue-800: #1e40af;
+    --blue-950: #172554;
+    --navy-900: #172554;
+
+    --neutral-0: #ffffff;
+    --neutral-50: #f8fafc;
+    --neutral-100: #f1f5f9;
+    --neutral-200: #e2e8f0;
+    --neutral-300: #cbd5e1;
+    --neutral-400: #94a3b8;
+    --neutral-500: #64748b;
+    --neutral-600: #475569;
+    --neutral-700: #334155;
+    --neutral-800: #1e293b;
+
+    /* Status accents */
+    --green-50: #ecfdf5;
+    --green-200: #a7f3d0;
+    --green-700: #047857;
+    --amber-50: #fffbeb;
+    --amber-200: #fde68a;
+    --amber-700: #b45309;
+    --red-50: #fef2f2;
+    --red-200: #fecaca;
+    --red-600: #dc2626;
+
+    /* Tier 2: Semantic design tokens */
+    --color-bg-page: var(--neutral-50);
+    --color-bg-subtle: var(--neutral-50);
+    --color-bg-accent-soft: var(--blue-50);
+    --color-surface: var(--neutral-0);
+    --color-surface-hover: var(--neutral-50);
+    --color-border: var(--neutral-200);
+    --color-border-strong: var(--neutral-300);
+    --color-border-accent: var(--blue-200);
+
+    --color-brand: var(--blue-600);
+    --color-brand-bright: var(--blue-500);
+    --color-brand-hover: var(--blue-700);
+    --color-brand-dark: var(--blue-950);
+
+    --color-text-primary: var(--neutral-800);
+    --color-text-heading: var(--blue-950);
+    --color-text-secondary: var(--neutral-500);
+    --color-text-muted: var(--neutral-600);
+
+    --color-sidebar-bg: var(--blue-950);
+    --color-sidebar-surface: rgb(255 255 255 / 0.08);
+    --color-sidebar-border: rgb(255 255 255 / 0.1);
+    --color-sidebar-text: #cbd5e1;
+    --color-sidebar-text-active: var(--neutral-0);
+
+    /* Typography tokens */
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system,
+      BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      sans-serif;
+
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+    --text-xl: clamp(1.2rem, 1.08rem + 0.45vw, 1.4rem);
+    --text-2xl: clamp(1.45rem, 1.25rem + 0.8vw, 1.85rem);
+    --text-hero: clamp(2.1rem, 1.5rem + 2.4vw, 3.25rem);
+
+    /* Spacing & shape tokens */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+
+    --radius-sm: 0.5rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.25rem;
+    --radius-pill: 9999px;
+
+    /* Elevation */
+    --shadow-xs: 0 1px 2px rgb(23 37 84 / 0.04);
+    --shadow-sm: 0 1px 3px rgb(23 37 84 / 0.06),
+      0 1px 2px -1px rgb(23 37 84 / 0.04);
+    --shadow-md: 0 10px 25px -10px rgb(37 99 235 / 0.14),
+      0 4px 10px -4px rgb(23 37 84 / 0.06);
+    --shadow-lg: 0 20px 40px -16px rgb(23 37 84 / 0.18),
+      0 6px 14px -6px rgb(23 37 84 / 0.08);
+
+    /* Layout tokens */
+    --sidebar-width: 16.5rem;
+    --header-height: 4.5rem;
+    --container-max: 76rem;
+    --focus-ring-color: var(--blue-600);
+  }
+}
+
+@layer reset {
+  html,
+  body,
+  header,
+  nav,
+  aside,
+  main,
+  footer,
+  section,
+  article,
+  div,
+  span,
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  li,
+  a,
+  button,
+  input,
+  svg {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  svg {
+    display: block;
+    max-inline-size: 100%;
+    flex-shrink: 0;
+  }
+}
+
+@layer base {
+  body {
+    min-block-size: 100dvh;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-page);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-block-size: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--color-text-heading);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :where(a:any-link, button, input, [tabindex]):focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+}

@@ -1,0 +1,401 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { LEAD_SOURCES, type AgentLead, type LeadSource } from '../types/agent';
+import type { NavSectionId } from '../types/common';
+import { useAdminData } from '../hooks/useAdminData';
+import { useAgentData } from '../hooks/useAgentData';
+import { isValidEmail, isValidMobileNumber } from '../utils/validation';
+import { AlertCircleIcon } from '../components/Icons';
+import './AdminShared.css';
+import './AgentDashboard.css';
+
+interface AgentAddLeadPageProps {
+  readonly onNavigate: (section: NavSectionId) => void;
+}
+
+export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
+  const { snapshot, createLead, findDuplicateLeadsByMobile } = useAgentData();
+  const { notify } = useAdminData();
+
+  const activeProducts = snapshot.products.filter((p) => p.status === 'active');
+  const activeStages = snapshot.stages.filter((s) => s.status === 'active');
+
+  const [prospectName, setProspectName] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [productId, setProductId] = useState('');
+  const [stageId, setStageId] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [pinCode, setPinCode] = useState('');
+  const [leadSource, setLeadSource] = useState<LeadSource>('Referral');
+  const [expectedPremium, setExpectedPremium] = useState('0');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [duplicates, setDuplicates] = useState<readonly AgentLead[]>([]);
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!stageId && activeStages.length > 0) {
+      const newStage =
+        activeStages.find((s) => s.name.toLowerCase() === 'new') ?? activeStages[0];
+      if (newStage) setStageId(newStage.id);
+    }
+  }, [activeStages, stageId]);
+
+  useEffect(() => {
+    if (!productId && activeProducts.length > 0 && activeProducts[0]) {
+      setProductId(activeProducts[0].id);
+    }
+  }, [activeProducts, productId]);
+
+  const handleMobileBlur = () => {
+    const matches = findDuplicateLeadsByMobile(mobileNumber);
+    setDuplicates(matches);
+    setAllowDuplicate(false);
+  };
+
+  const validate = (): boolean => {
+    const next: Record<string, string> = {};
+    if (!prospectName.trim()) next.prospectName = 'Customer full name is required.';
+    if (!isValidMobileNumber(mobileNumber)) {
+      next.mobileNumber = 'Enter a valid mobile number (10–15 digits).';
+    }
+    if (!productId) next.productId = 'Select a product.';
+    if (!stageId) next.stageId = 'Select an initial lead stage.';
+    if (email.trim() && !isValidEmail(email)) {
+      next.email = 'Enter a valid email address.';
+    }
+    const prem = Number(expectedPremium);
+    if (!Number.isFinite(prem) || prem < 0) {
+      next.expectedPremium = 'Expected premium must be 0 or greater.';
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!validate()) return;
+
+    const dupes = findDuplicateLeadsByMobile(mobileNumber);
+    if (dupes.length > 0 && !allowDuplicate) {
+      setDuplicates(dupes);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await createLead({
+        prospectName,
+        mobileNumber,
+        productId,
+        stageId,
+        email,
+        address,
+        city,
+        state,
+        pinCode,
+        leadSource,
+        expectedPremium: Number(expectedPremium) || 0,
+        dateOfBirth,
+        notes,
+      });
+
+      if (!res.ok) {
+        notify('error', 'Could not add customer', res.error);
+        return;
+      }
+
+      notify('success', 'Customer added', res.message ?? 'Lead saved to Supabase.');
+      onNavigate('agent-leads');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="admin-page">
+      <section className="admin-banner">
+        <div className="admin-banner__copy">
+          <h2 className="admin-banner__title">Add New Customer Lead</h2>
+          <p className="admin-banner__desc">
+            Create a customer lead directly under your agent profile in Supabase.
+            Possible duplicate mobile numbers are flagged before saving.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => onNavigate('agent-leads')}
+        >
+          Back to My Leads
+        </button>
+      </section>
+
+      {!snapshot.profile?.assignedDoId && snapshot.isConfigured && (
+        <div className="agent-warning-banner agent-warning-banner--error" role="alert">
+          <AlertCircleIcon size={18} />
+          <span>
+            No Development Officer is assigned to your profile yet. Ask your Master Admin
+            to assign a DO before creating leads.
+          </span>
+        </div>
+      )}
+
+      <section className="panel">
+        <form className="agent-form-grid" onSubmit={(e) => void handleSubmit(e)} noValidate>
+          <div className="agent-form-field">
+            <label htmlFor="lead-name" className="agent-form-label">
+              Customer Full Name <span className="agent-required">*</span>
+            </label>
+            <input
+              id="lead-name"
+              type="text"
+              className="admin-input"
+              placeholder="Enter full name"
+              value={prospectName}
+              onChange={(e) => setProspectName(e.target.value)}
+            />
+            {errors.prospectName && <span className="agent-form-error">{errors.prospectName}</span>}
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-mobile" className="agent-form-label">
+              Mobile Number <span className="agent-required">*</span>
+            </label>
+            <input
+              id="lead-mobile"
+              type="tel"
+              className="admin-input"
+              placeholder="e.g. +91 9876543210"
+              value={mobileNumber}
+              onChange={(e) => setMobileNumber(e.target.value)}
+              onBlur={handleMobileBlur}
+            />
+            {errors.mobileNumber && <span className="agent-form-error">{errors.mobileNumber}</span>}
+          </div>
+
+          {duplicates.length > 0 && (
+            <div className="agent-duplicate-box agent-form-field--full" role="alert">
+              <strong>Possible duplicate mobile number detected</strong>
+              <p>
+                You already have {duplicates.length} customer lead
+                {duplicates.length === 1 ? '' : 's'} with this mobile number:
+              </p>
+              <ul className="agent-duplicate-list">
+                {duplicates.map((d) => (
+                  <li key={d.id}>
+                    {d.prospectName} ({d.mobileNumber}) — Source: {d.leadSource}
+                  </li>
+                ))}
+              </ul>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={allowDuplicate}
+                  onChange={(e) => setAllowDuplicate(e.target.checked)}
+                />
+                <span>I reviewed the existing record(s) and still want to create a new lead</span>
+              </label>
+            </div>
+          )}
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-product" className="agent-form-label">
+              Product Interested In <span className="agent-required">*</span>
+            </label>
+            <select
+              id="lead-product"
+              className="admin-select"
+              value={productId}
+              onChange={(e) => setProductId(e.target.value)}
+            >
+              <option value="">Select product</option>
+              {activeProducts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {errors.productId && <span className="agent-form-error">{errors.productId}</span>}
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-stage" className="agent-form-label">
+              Lead Stage <span className="agent-required">*</span>
+            </label>
+            <select
+              id="lead-stage"
+              className="admin-select"
+              value={stageId}
+              onChange={(e) => setStageId(e.target.value)}
+            >
+              <option value="">Select stage</option>
+              {activeStages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.stageOrder}. {s.name}
+                </option>
+              ))}
+            </select>
+            {errors.stageId && <span className="agent-form-error">{errors.stageId}</span>}
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-email" className="agent-form-label">
+              Email Address
+            </label>
+            <input
+              id="lead-email"
+              type="email"
+              className="admin-input"
+              placeholder="Optional email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            {errors.email && <span className="agent-form-error">{errors.email}</span>}
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-source" className="agent-form-label">
+              Lead Source
+            </label>
+            <select
+              id="lead-source"
+              className="admin-select"
+              value={leadSource}
+              onChange={(e) => setLeadSource(e.target.value as LeadSource)}
+            >
+              {LEAD_SOURCES.map((src) => (
+                <option key={src} value={src}>
+                  {src}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-premium" className="agent-form-label">
+              Expected Premium (INR)
+            </label>
+            <input
+              id="lead-premium"
+              type="number"
+              min="0"
+              step="0.01"
+              className="admin-input"
+              value={expectedPremium}
+              onChange={(e) => setExpectedPremium(e.target.value)}
+            />
+            {errors.expectedPremium && (
+              <span className="agent-form-error">{errors.expectedPremium}</span>
+            )}
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-dob" className="agent-form-label">
+              Date of Birth (Optional)
+            </label>
+            <input
+              id="lead-dob"
+              type="date"
+              className="admin-input"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="lead-address" className="agent-form-label">
+              Address
+            </label>
+            <input
+              id="lead-address"
+              type="text"
+              className="admin-input"
+              placeholder="Street / Locality"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-city" className="agent-form-label">
+              City
+            </label>
+            <input
+              id="lead-city"
+              type="text"
+              className="admin-input"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-state" className="agent-form-label">
+              State
+            </label>
+            <input
+              id="lead-state"
+              type="text"
+              className="admin-input"
+              value={state}
+              onChange={(e) => setState(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-pin" className="agent-form-label">
+              PIN Code
+            </label>
+            <input
+              id="lead-pin"
+              type="text"
+              className="admin-input"
+              maxLength={10}
+              value={pinCode}
+              onChange={(e) => setPinCode(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="lead-notes" className="agent-form-label">
+              Customer Notes
+            </label>
+            <textarea
+              id="lead-notes"
+              rows={3}
+              className="admin-input"
+              placeholder="Preferences, coverage needs, best time to call..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-actions agent-form-field--full">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => onNavigate('agent-leads')}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={isSubmitting || (duplicates.length > 0 && !allowDuplicate)}
+            >
+              {isSubmitting ? 'Saving Lead...' : 'Create Customer Lead'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
