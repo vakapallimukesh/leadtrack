@@ -1,60 +1,173 @@
 # LeadTrack — Smart Lead Management System
 
-A React + TypeScript CRM dashboard backed directly by **Supabase** (Auth, PostgreSQL with Row Level Security, and Edge Functions). All demo accounts, seed data, and local browser data storage have been removed for a clean Supabase start.
+A role-based insurance sales CRM built with **React 19**, **strict TypeScript**, **Vite**, and **Supabase** (PostgreSQL + Auth + RLS + Edge Functions).
 
-## Tech Stack
+- **Roles:** Master Admin, Development Officer (DO), and Agent
+- **Timezone:** Reporting, monthly targets, follow-ups, and analytics group strictly by **IST (`Asia/Kolkata`)**
+- **PWA:** Installable web app (`manifest.webmanifest`, 192/512/maskable icons, static-shell-only service worker with update prompt — never caches Supabase/private API responses)
+- **Branding:** Dummy data only; no third-party insurer logos
 
-- **React 19** + **TypeScript** (`strict`)
-- **Vite 6**
-- **Modular CSS** (cascade layers + CSS custom properties + Inter font)
-- **Supabase** (Auth, PostgREST with RLS, Edge Functions)
+---
 
-## Clean Supabase Setup
+## 1. Prerequisites
 
-1. **Create a Supabase project** at [supabase.com](https://supabase.com).
-2. **Configure environment variables:**
-   ```bash
-   cd LeadTrack
-   cp .env.example .env.local
-   ```
-   Fill in your project values in `.env.local`:
-   ```env
-   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-   ```
-   > Never place `SUPABASE_SERVICE_ROLE_KEY` in any `VITE_*` variable.
-3. **Run the database migration:**
-   Open Supabase **SQL Editor** and execute [20261223_phase5_do_dashboard.sql](supabase/migrations/20261223_phase5_do_dashboard.sql).
-   This creates `profiles`, `products`, `lead_stages`, `leads`, `monthly_targets`, and `meeting_requests` with strict RLS policies.
-4. **Create your first Master Admin user:**
-   - In Supabase Dashboard → **Authentication → Users**, create/invite your admin email & password.
-   - Copy the user's UUID and insert their profile row in SQL Editor:
-     ```sql
-     INSERT INTO public.profiles (id, full_name, email, mobile_number, role, status)
-     VALUES ('<AUTH_USER_UUID>', 'Your Name', 'you@company.com', '9999999999', 'master_admin', 'active');
-     ```
-5. **Deploy the Edge Function** (for creating Agent accounts server-side):
-   ```bash
-   supabase functions deploy create-agent
-   ```
-6. **Start the app:**
-   ```bash
-   npm install
-   npm run dev
-   ```
+- Node.js 20+ and npm
+- A Supabase project (PostgreSQL 15+)
+- Supabase CLI (`npx supabase`) for deploying Edge Functions and running migrations
+- A Vercel account for production hosting (SPA rewrites configured via `vercel.json`)
 
-## Available Scripts
+---
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start the local Vite development server |
-| `npm run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
-| `npm run build` | Type check and build the production bundle |
-| `npm run preview` | Preview the production build locally |
+## 2. Environment Variables & Secrets
 
-## Architecture Summary
+### Frontend (`LeadTrack/.env.local`, never commit)
 
-- **Auth (`src/services/authService.ts`):** Uses Supabase Auth (`/auth/v1/token?grant_type=password`, `/auth/v1/logout`) and verifies role/status from `public.profiles`. Automatically clears any legacy `leadtrack_*` browser storage keys.
-- **Master Admin (`src/services/adminDataService.ts`):** Reads/writes `profiles`, `products`, `lead_stages`, and `leads` directly via Supabase PostgREST (and `create-agent` Edge Function for creating agents).
-- **Development Officer (`src/services/doDataService.ts`):** Manages assigned agents, IST-bounded monthly targets, meeting requests, and reports directly via Supabase.
-- **Agent (`src/pages/AgentDashboardPage.tsx`):** Role-guarded dashboard shell ready for agent lead workflows.
+```env
+VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<your-project-anon-key>
+```
+
+> Never put `SUPABASE_SERVICE_ROLE_KEY` or any private secret in `VITE_*` variables or frontend code.
+
+### Edge Function Secrets (configure in Supabase Dashboard → Edge Functions → Secrets, or via CLI)
+
+| Secret | Required | Purpose |
+| --- | --- | --- |
+| `SUPABASE_URL` | Auto-provided | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Auto-provided | Used to verify caller JWT |
+| `SUPABASE_SERVICE_ROLE_KEY` | Auto-provided | Server-side Auth Admin API (`create-do`, `create-agent`, `reset-user-password`) |
+| `CRON_SECRET` | Required if deploying `follow-up-reminders` | Bearer secret checked by `follow-up-reminders` (fails closed with HTTP 500 when unset) |
+
+---
+
+## 3. Database Setup — Migrations in Exact Order
+
+Run every migration file in `supabase/migrations/` **in exact order** (via Supabase SQL Editor or `npx supabase db push`):
+
+1. `20261223_phase5_do_dashboard.sql` — Base tables (`profiles`, `products`, `lead_stages`, `leads`, `monthly_targets`, `meeting_requests`), base RLS policies, and helper functions
+2. `20261223_phase6_agent_dashboard.sql` — Agent workflow tables (`follow_ups`, `lead_stage_history`, `activity_logs`) and additional `leads` columns
+3. `20261223_phase7_notifications_automation.sql` — `notifications`, `notification_preferences`, `lead_assignment_history`, notification triggers, and `generate_follow_up_reminders()`
+4. `20261223_phase8_invitations_auth.sql` — Auth profile guards and invitation schema
+5. `20261223_phase8b_temp_passwords.sql` — `must_change_password` temporary-password workflow and guard config
+6. `20261223_phase9_strict_user_permissions.sql` — Strict role permissions hardening
+7. `20261224_meeting_requests_admin_support.sql` — Nullable `do_id`, `requested_to_role`, `response_reason`, `completed_at`, and meeting RLS/triggers
+8. `20261226_phase1_security_hardening.sql` — `is_active_user()`, `RESTRICTIVE` active-user policies on all tables, `anon` lockdown on `products`/`lead_stages`, `emit_notification`/`wants_notification` revoke, `normalize_mobile()`, and per-DO duplicate mobile unique index
+9. `20261226_phase2_data_integrity.sql` — `ON DELETE RESTRICT` + classification change lock on `lead_stages`, DO deactivation & active-owner checks, `stage_classification` derivation + `WON` validation/cleanup trigger, and trigger-only `lead_stage_history`
+10. `20261226_master_admin_direct_agents.sql` — Allows Master Admin to own direct agents, blocks direct `assigned_do_id` edits, routes follow-ups/history/visits/completed DO meetings to the current owner, and adds atomic `reassign_agent_owner()` RPC
+11. `20261226_phase3_features.sql` — `leads.occupation`, `leads.area`, server-controlled `leads.last_activity_at`, `lead_sources` table, `customer_visits` table, explicit `GRANT`s, activity log types, and visit support in `reassign_agent_owner()`
+
+---
+
+## 4. Create the First Master Admin
+
+1. In **Supabase Dashboard → Authentication → Users → Add user**, create your Master Admin user (email + strong password, **Auto Confirm User** checked).
+2. Copy the newly created user's UUID from Auth Users.
+3. Run the following SQL in **Supabase SQL Editor** (replace the placeholders):
+
+```sql
+INSERT INTO public.profiles (
+  id,
+  full_name,
+  email,
+  mobile_number,
+  role,
+  assigned_do_id,
+  status,
+  must_change_password
+) VALUES (
+  '<AUTH_USER_UUID>',
+  'Master Admin',
+  '<admin@example.com>',
+  '9000000000',
+  'master_admin',
+  NULL,
+  'active',
+  false
+)
+ON CONFLICT (id) DO UPDATE
+SET role = 'master_admin',
+    assigned_do_id = NULL,
+    status = 'active';
+```
+
+4. Log in to LeadTrack with that account. From **Manage DOs** you can create Development Officers, and from **Manage Agents** (or as a DO) you can create Agents with temporary passwords.
+
+---
+
+## 5. Seed Dummy Data (Required for Fresh Demo/Test Setup)
+
+`supabase/seed.sql` is **idempotent** (safe to run multiple times), **deletes nothing**, and contains **zero passwords or secret keys**.
+
+- Run it once after migrations to populate reference tables (`lead_stages`, `lead_sources`, `products`).
+- After you create at least one active Agent (assigned to a DO or Master Admin), run `supabase/seed.sql` again to populate dummy leads (fresh OPEN, 20-day stale OPEN, WON, LOST), a sample customer visit, a follow-up, a pending meeting request, and a monthly target.
+
+---
+
+## 6. Deploy Edge Functions
+
+Log in and link your project once:
+
+```bash
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+```
+
+Deploy the required Edge Functions:
+
+```bash
+npx supabase functions deploy create-do
+npx supabase functions deploy create-agent
+npx supabase functions deploy reset-user-password
+```
+
+Optional scheduled reminder function (requires `CRON_SECRET` to be set first):
+
+```bash
+npx supabase secrets set CRON_SECRET=<strong-random-secret>
+npx supabase functions deploy follow-up-reminders
+```
+
+> `resend-do-invite` and `resend-invitation` are legacy functions from the removed invitation flow and do not need to be deployed.
+
+---
+
+## 7. Local Development & Production Build
+
+```bash
+cd LeadTrack
+npm install
+npm run dev       # Local dev server (http://localhost:5173)
+npm run build     # Type-check (tsc --noEmit) + Vite production build into dist/
+npm run preview   # Preview production build locally (enables service worker testing)
+```
+
+---
+
+## 8. PWA Notes
+
+- Manifest: `public/manifest.webmanifest`
+- Icons: `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-512-maskable.png`
+- Service worker: `public/sw.js` (registered in production builds only)
+  - Caches **only** static app-shell assets (`/`, `/index.html`, `/assets/*`, `/icons/*`, `/manifest.webmanifest`, `/favicon.svg`).
+  - Explicitly bypasses all non-GET requests, cross-origin requests, `Authorization`-bearing requests, and all Supabase/API paths (`/rest/`, `/auth/`, `/functions/`, `/storage/`, `/realtime/`, `/api/`, `*.supabase.co`).
+- Safe updates: `src/components/PwaUpdateBanner.tsx` prompts the user with **Update Now** when a new service worker is waiting and only activates/reloads after user confirmation.
+
+---
+
+## 9. Deploying to Vercel
+
+`LeadTrack/vercel.json` configures SPA rewrites so deep links like `/admin/dos`, `/do/meetings`, `/agent/leads`, and `/analytics` resolve to `index.html`:
+
+```json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+Steps:
+1. Push the repository to GitHub (confirm `.env.local` is ignored and not committed).
+2. Import the project in Vercel with Root Directory set to `LeadTrack`, Build Command `npm run build`, and Output Directory `dist`.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel Environment Variables.
+4. Deploy and verify login, role dashboards, deep-link reloads, and PWA installability.

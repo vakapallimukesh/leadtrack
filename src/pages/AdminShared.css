@@ -527,4 +527,16 @@
       max-inline-size: none;
     }
   }
+
+  @media (max-width: 26rem) {
+    .admin-banner {
+      padding: var(--space-4);
+    }
+
+    .admin-select,
+    .admin-search {
+      inline-size: 100%;
+      min-inline-size: 0;
+    }
+  }
 }

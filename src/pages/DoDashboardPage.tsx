@@ -1,12 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { NavSectionId, StatMetric } from '../types/common';
 import type { AuthUser } from '../types/auth';
+import type { DoLeadRecord } from '../types/do';
 import { useDoData } from '../hooks/useDoData';
+import { downloadCsv } from '../utils/csvExport';
 import {
   formatInrCurrency,
+  formatIstDate,
   formatIstDateTime,
   formatIstMonthLabel,
+  getIstDateKeyFromIso,
+  getIstMonthKeyFromIso,
   getRecentIstMonthOptions,
+  isLeadStale,
 } from '../utils/istDate';
 import {
   AlertCircleIcon,
@@ -15,6 +21,7 @@ import {
   NavIcon,
   RefreshIcon,
 } from '../components/Icons';
+import { Modal } from '../components/Modal';
 import { StatCard } from '../components/StatCard';
 import { StatusBadge } from '../components/StatusBadge';
 import './DashboardPage.css';
@@ -34,76 +41,146 @@ export function DoDashboardPage({
 }: DoDashboardPageProps) {
   const { snapshot, monthKey, isLoading, setMonthKey, refresh } = useDoData();
   const monthOptions = useMemo(() => getRecentIstMonthOptions(12), []);
+  const [drilldown, setDrilldown] = useState<{ title: string; leads: readonly DoLeadRecord[] } | null>(null);
 
   const agentNameById = useMemo(
     () => new Map(snapshot.agents.map((a) => [a.id, a.fullName])),
     [snapshot.agents]
   );
 
-  const statCards: readonly StatMetric[] = useMemo(
+  const wonThisMonthLeads = useMemo(
+    () =>
+      snapshot.leads.filter(
+        (l) =>
+          l.stageClassification === 'WON' &&
+          l.policyIssuedAt != null &&
+          getIstMonthKeyFromIso(l.policyIssuedAt) === monthKey
+      ),
+    [snapshot.leads, monthKey]
+  );
+
+  const staleLeads = useMemo(
+    () =>
+      snapshot.leads.filter((l) =>
+        isLeadStale(l.stageClassification, l.lastActivityAt)
+      ),
+    [snapshot.leads]
+  );
+
+  const exportDrilldownCsv = (rows: readonly DoLeadRecord[], label: string) => {
+    downloadCsv(
+      `leadtrack-do-${label}-${getIstDateKeyFromIso(new Date().toISOString())}.csv`,
+      ['Prospect Name', 'Agent', 'Classification', 'Actual Premium', 'Stale (14d+)', 'Policy Issued (IST)', 'Created (IST)'],
+      rows.map((l) => [
+        l.prospectName,
+        agentNameById.get(l.agentId) ?? l.agentId,
+        l.stageClassification,
+        l.premiumAmount,
+        isLeadStale(l.stageClassification, l.lastActivityAt) ? 'Yes' : 'No',
+        l.policyIssuedAt ? getIstDateKeyFromIso(l.policyIssuedAt) : '',
+        getIstDateKeyFromIso(l.createdAt),
+      ])
+    );
+  };
+
+  const statCards: readonly { metric: StatMetric; onClick?: () => void }[] = useMemo(
     () => [
       {
-        id: 'do-kpi-total-agents',
-        label: 'Total Assigned Agents',
-        value: String(snapshot.metrics.totalAgents),
-        change: `${snapshot.metrics.activeAgents} active`,
-        trend: 'neutral',
-        context: 'Live from Supabase',
-        icon: 'leads',
-        accent: 'navy',
+        metric: {
+          id: 'do-kpi-total-agents',
+          label: 'Total Assigned Agents',
+          value: String(snapshot.metrics.totalAgents),
+          change: `${snapshot.metrics.activeAgents} active`,
+          trend: 'neutral',
+          context: 'Click to manage agents',
+          icon: 'leads',
+          accent: 'navy',
+        },
+        onClick: () => onNavigate('do-agents'),
       },
       {
-        id: 'do-kpi-active-agents',
-        label: 'Active Agents',
-        value: String(snapshot.metrics.activeAgents),
-        change: `${Math.max(0, snapshot.metrics.totalAgents - snapshot.metrics.activeAgents)} inactive`,
-        trend: 'neutral',
-        context: 'Assigned to you',
-        icon: 'qualified',
-        accent: 'blue',
+        metric: {
+          id: 'do-kpi-total-leads',
+          label: 'Total Leads',
+          value: String(snapshot.metrics.totalLeads),
+          change: `${snapshot.metrics.staleLeadsCount} stale (14d+)`,
+          trend: 'neutral',
+          context: 'Click to view leads',
+          icon: 'leads',
+          accent: 'blue',
+        },
+        onClick: () =>
+          setDrilldown({
+            title: `Team Leads (${snapshot.leads.length})`,
+            leads: snapshot.leads,
+          }),
       },
       {
-        id: 'do-kpi-total-leads',
-        label: 'Total Leads',
-        value: String(snapshot.metrics.totalLeads),
-        change: 'All time',
-        trend: 'neutral',
-        context: 'Team pipeline',
-        icon: 'leads',
-        accent: 'blue',
+        metric: {
+          id: 'do-kpi-policies',
+          label: 'Policies Issued',
+          value: String(snapshot.metrics.policiesIssued),
+          change: formatIstMonthLabel(monthKey),
+          trend: snapshot.metrics.policiesIssued > 0 ? 'up' : 'neutral',
+          context: 'Click to view WON leads',
+          icon: 'targets',
+          accent: 'green',
+        },
+        onClick: () =>
+          setDrilldown({
+            title: `Policies Issued — ${formatIstMonthLabel(monthKey)} (${wonThisMonthLeads.length})`,
+            leads: wonThisMonthLeads,
+          }),
       },
       {
-        id: 'do-kpi-policies',
-        label: 'Policies Issued',
-        value: String(snapshot.metrics.policiesIssued),
-        change: formatIstMonthLabel(monthKey),
-        trend: snapshot.metrics.policiesIssued > 0 ? 'up' : 'neutral',
-        context: 'WON leads (IST month)',
-        icon: 'targets',
-        accent: 'green',
+        metric: {
+          id: 'do-kpi-premium',
+          label: 'Monthly Premium',
+          value: formatInrCurrency(snapshot.metrics.monthlyPremium),
+          change: 'IST reporting',
+          trend: snapshot.metrics.monthlyPremium > 0 ? 'up' : 'neutral',
+          context: 'Click to view WON leads',
+          icon: 'targets',
+          accent: 'green',
+        },
+        onClick: () =>
+          setDrilldown({
+            title: `Monthly Premium Leads — ${formatIstMonthLabel(monthKey)} (${wonThisMonthLeads.length})`,
+            leads: wonThisMonthLeads,
+          }),
       },
       {
-        id: 'do-kpi-premium',
-        label: 'Monthly Premium',
-        value: formatInrCurrency(snapshot.metrics.monthlyPremium),
-        change: 'IST reporting',
-        trend: snapshot.metrics.monthlyPremium > 0 ? 'up' : 'neutral',
-        context: formatIstMonthLabel(monthKey),
-        icon: 'targets',
-        accent: 'green',
+        metric: {
+          id: 'do-kpi-pending-meetings',
+          label: 'Pending Meeting Requests',
+          value: String(snapshot.metrics.pendingMeetingRequests),
+          change: `${snapshot.metrics.meetingsHeldThisMonth} held this month`,
+          trend: 'neutral',
+          context: 'Click to review requests',
+          icon: 'meetings',
+          accent: 'amber',
+        },
+        onClick: () => onNavigate('do-meetings'),
       },
       {
-        id: 'do-kpi-pending-meetings',
-        label: 'Pending Meeting Requests',
-        value: String(snapshot.metrics.pendingMeetingRequests),
-        change: `${snapshot.metrics.meetingsHeldThisMonth} held this month`,
-        trend: 'neutral',
-        context: 'Awaiting DO response',
-        icon: 'meetings',
-        accent: 'amber',
+        metric: {
+          id: 'do-kpi-stale-leads',
+          label: 'Stale Leads (14d+)',
+          value: String(snapshot.metrics.staleLeadsCount),
+          change: 'OPEN leads only',
+          trend: snapshot.metrics.staleLeadsCount > 0 ? 'down' : 'neutral',
+          context: 'Click to inspect stale',
+          icon: 'qualified',
+          accent: 'amber',
+        },
+        onClick: () =>
+          setDrilldown({
+            title: `Stale Leads 14d+ (${staleLeads.length})`,
+            leads: staleLeads,
+          }),
       },
     ],
-    [snapshot.metrics, monthKey]
+    [snapshot.metrics, snapshot.leads, wonThisMonthLeads, staleLeads, monthKey, onNavigate]
   );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -171,7 +248,7 @@ export function DoDashboardPage({
       {snapshot.metrics.staleLeadsCount > 0 && (
         <div className="do-config-alert" role="status">
           <AlertCircleIcon size={20} />
-          <div className="do-config-alert__copy">
+          <div className="do-config-alert__copy" style={{ flex: 1 }}>
             <p className="do-config-alert__title">
               {snapshot.metrics.staleLeadsCount} Stale Lead{snapshot.metrics.staleLeadsCount === 1 ? '' : 's'} (14+ days inactive)
             </p>
@@ -179,6 +256,18 @@ export function DoDashboardPage({
               Open leads with no stage change, note, customer visit, or follow-up update in the last 14 days. WON and LOST leads are excluded.
             </p>
           </div>
+          <button
+            type="button"
+            className="btn-secondary btn-secondary--sm"
+            onClick={() =>
+              setDrilldown({
+                title: `Stale Leads 14d+ (${staleLeads.length})`,
+                leads: staleLeads,
+              })
+            }
+          >
+            View Stale
+          </button>
         </div>
       )}
 
@@ -211,14 +300,18 @@ export function DoDashboardPage({
               <h2 id="do-stats-heading" className="section-head__title">
                 Live Team Summary
               </h2>
-              <p className="section-head__note">
-                Calculated from actual database records · Zero hardcoded stats
-              </p>
+              <button
+                type="button"
+                className="btn-secondary btn-secondary--sm"
+                onClick={() => onNavigate('advanced-analytics')}
+              >
+                Open Full Team Filters &amp; CSV
+              </button>
             </div>
 
             <div className="do-stats-grid">
-              {statCards.map((metric) => (
-                <StatCard key={metric.id} metric={metric} />
+              {statCards.map(({ metric, onClick }) => (
+                <StatCard key={metric.id} metric={metric} onClick={onClick} />
               ))}
             </div>
           </section>
@@ -405,6 +498,74 @@ export function DoDashboardPage({
           </div>
         </>
       )}
+
+      <Modal
+        isOpen={Boolean(drilldown)}
+        title={drilldown?.title ?? 'Matching Team Leads'}
+        size="lg"
+        onClose={() => setDrilldown(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!drilldown || drilldown.leads.length === 0}
+              onClick={() => drilldown && exportDrilldownCsv(drilldown.leads, 'drilldown')}
+            >
+              Export CSV ({drilldown?.leads.length ?? 0})
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setDrilldown(null);
+                onNavigate('advanced-analytics');
+              }}
+            >
+              Full Filters
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setDrilldown(null)}>
+              Close
+            </button>
+          </>
+        }
+      >
+        {drilldown && drilldown.leads.length > 0 ? (
+          <div className="agent-table-wrap">
+            <table className="agent-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Agent</th>
+                  <th>Status</th>
+                  <th>Actual Premium</th>
+                  <th>Created (IST)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drilldown.leads.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      <strong>{l.prospectName}</strong>
+                      {isLeadStale(l.stageClassification, l.lastActivityAt) && (
+                        <span className="pill pill--lost" style={{ marginLeft: '0.35rem', fontSize: '0.68rem' }}>
+                          Stale
+                        </span>
+                      )}
+                    </td>
+                    <td>{agentNameById.get(l.agentId) ?? 'Assigned Agent'}</td>
+                    <td>{l.stageClassification}</td>
+                    <td>{formatInrCurrency(l.premiumAmount)}</td>
+                    <td>{formatIstDate(l.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="agent-form-hint">No leads match this metric.</p>
+        )}
+      </Modal>
     </div>
   );
 }

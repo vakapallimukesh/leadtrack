@@ -364,7 +364,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
     font-size: var(--text-xs);
   }
 
@@ -463,6 +464,20 @@
     .agent-stats-grid,
     .agent-pipeline-strip {
       grid-template-columns: 1fr;
+    }
+
+    .agent-kanban-board {
+      grid-auto-columns: minmax(15.5rem, 84vw);
+    }
+
+    .agent-filter-group {
+      inline-size: 100%;
+    }
+
+    .agent-filter-group .admin-select,
+    .agent-filter-group .admin-input {
+      inline-size: 100%;
+      min-inline-size: 0;
     }
   }
 }

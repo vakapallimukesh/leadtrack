@@ -4,11 +4,12 @@ import './StatCard.css';
 
 interface StatCardProps {
   readonly metric: StatMetric;
+  readonly onClick?: () => void;
 }
 
-export function StatCard({ metric }: StatCardProps) {
-  return (
-    <article className={`stat-card stat-card--${metric.accent}`}>
+export function StatCard({ metric, onClick }: StatCardProps) {
+  const content = (
+    <>
       <div className="stat-card__top">
         <span className="stat-card__label">{metric.label}</span>
         <span
@@ -28,6 +29,25 @@ export function StatCard({ metric }: StatCardProps) {
         </span>
         <span className="stat-card__context">{metric.context}</span>
       </div>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={`stat-card stat-card--${metric.accent} stat-card--interactive`}
+        onClick={onClick}
+        aria-label={`${metric.label}: ${metric.value}. View matching records.`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <article className={`stat-card stat-card--${metric.accent}`}>
+      {content}
     </article>
   );
 }

@@ -8,6 +8,7 @@ import type {
   AssignableLead,
 } from '../types/phase7';
 import type { StatMetric } from '../types/common';
+import { useAuth } from '../hooks/useAuth';
 import { notificationService } from '../services/notificationService';
 import { downloadCsv } from '../utils/csvExport';
 import {
@@ -39,6 +40,8 @@ const INITIAL_FILTERS: AnalyticsFilterState = {
 };
 
 export function AdvancedAnalyticsPage() {
+  const { user } = useAuth();
+  const isDo = user?.role === 'development_officer';
   const [data, setData] = useState<AdvancedAnalyticsSnapshot>({
     isConfigured: true,
     error: null,
@@ -302,10 +305,13 @@ export function AdvancedAnalyticsPage() {
     <div className="admin-page">
       <section className="admin-banner">
         <div className="admin-banner__copy">
-          <h2 className="admin-banner__title">Advanced CRM Analytics &amp; Reports</h2>
+          <h2 className="admin-banner__title">
+            {isDo ? 'Team Analytics & Reports' : 'Advanced CRM Analytics & Reports'}
+          </h2>
           <p className="admin-banner__desc">
-            Calculated live from authorized Supabase records across leads, follow-ups,
-            and meetings. Zero hardcoded analytics.
+            {isDo
+              ? 'Filtered strictly to your assigned agents and team records via Supabase RLS. Click any KPI number to inspect matching leads and export CSV.'
+              : 'Calculated live from authorized Supabase records across leads, follow-ups, and meetings. Click any KPI number to inspect matching leads and export CSV.'}
           </p>
         </div>
         <div className="agent-filter-group">
@@ -367,13 +373,15 @@ export function AdvancedAnalyticsPage() {
               {agents.map((a) => <option key={a.id} value={a.id}>{a.fullName}</option>)}
             </select>
           </div>
-          <div className="agent-form-field">
-            <label htmlFor="af-do" className="agent-form-label">DO</label>
-            <select id="af-do" className="admin-select" value={filters.doId} onChange={(e) => setFilters((f) => ({ ...f, doId: e.target.value }))}>
-              <option value="all">All DOs</option>
-              {dos.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}
-            </select>
-          </div>
+          {!isDo && (
+            <div className="agent-form-field">
+              <label htmlFor="af-do" className="agent-form-label">DO</label>
+              <select id="af-do" className="admin-select" value={filters.doId} onChange={(e) => setFilters((f) => ({ ...f, doId: e.target.value }))}>
+                <option value="all">All DOs</option>
+                {dos.map((d) => <option key={d.id} value={d.id}>{d.fullName}</option>)}
+              </select>
+            </div>
+          )}
           <div className="agent-form-field">
             <label htmlFor="af-prod" className="agent-form-label">Product</label>
             <select id="af-prod" className="admin-select" value={filters.productId} onChange={(e) => setFilters((f) => ({ ...f, productId: e.target.value }))}>
@@ -417,19 +425,7 @@ export function AdvancedAnalyticsPage() {
 
       <div className="agent-stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(13rem, 1fr))' }}>
         {kpiCards.map(({ metric, onClick }) => (
-          onClick ? (
-            <button
-              key={metric.id}
-              type="button"
-              onClick={onClick}
-              style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}
-              aria-label={`${metric.label}: ${metric.value}. Click to open matching leads.`}
-            >
-              <StatCard metric={metric} />
-            </button>
-          ) : (
-            <StatCard key={metric.id} metric={metric} />
-          )
+          <StatCard key={metric.id} metric={metric} onClick={onClick} />
         ))}
       </div>
 
@@ -474,21 +470,23 @@ export function AdvancedAnalyticsPage() {
           ) : <p className="agent-form-hint">No agent data.</p>}
         </section>
 
-        <section className="panel">
-          <div className="panel__header"><h3 className="panel__title">DO-wise Performance</h3></div>
-          {doRows.length > 0 ? (
-            <div className="agent-table-wrap">
-              <table className="agent-table">
-                <thead><tr><th>Development Officer</th><th>Leads</th><th>Policies</th><th>Conv. %</th><th>Premium</th></tr></thead>
-                <tbody>
-                  {doRows.map((r) => (
-                    <tr key={r.id}><td><strong>{r.name}</strong></td><td>{r.leadsCount}</td><td>{r.policiesCount}</td><td>{r.conversionPct}%</td><td>{formatInrCurrency(r.premiumAmount)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="agent-form-hint">No DO data.</p>}
-        </section>
+        {!isDo && (
+          <section className="panel">
+            <div className="panel__header"><h3 className="panel__title">DO-wise Performance</h3></div>
+            {doRows.length > 0 ? (
+              <div className="agent-table-wrap">
+                <table className="agent-table">
+                  <thead><tr><th>Development Officer</th><th>Leads</th><th>Policies</th><th>Conv. %</th><th>Premium</th></tr></thead>
+                  <tbody>
+                    {doRows.map((r) => (
+                      <tr key={r.id}><td><strong>{r.name}</strong></td><td>{r.leadsCount}</td><td>{r.policiesCount}</td><td>{r.conversionPct}%</td><td>{formatInrCurrency(r.premiumAmount)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="agent-form-hint">No DO data.</p>}
+          </section>
+        )}
       </div>
 
       <div className="dashboard-grid">

@@ -94,8 +94,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     font-size: var(--text-xs);
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
   }
 
   .do-progress-track {
@@ -126,6 +127,15 @@
   @media (max-width: 38rem) {
     .do-stats-grid {
       grid-template-columns: 1fr;
+    }
+
+    .do-month-controls {
+      inline-size: 100%;
+    }
+
+    .do-month-controls .admin-select {
+      flex: 1 1 10rem;
+      min-inline-size: 0;
     }
   }
 }

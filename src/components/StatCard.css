@@ -21,6 +21,19 @@
     transform: translateY(-2px);
   }
 
+  .stat-card--interactive {
+    inline-size: 100%;
+    text-align: start;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+  }
+
+  .stat-card--interactive:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+
   .stat-card__top {
     display: flex;
     align-items: center;

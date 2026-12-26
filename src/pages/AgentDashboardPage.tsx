@@ -43,90 +43,114 @@ export function AgentDashboardPage({
     [snapshot.leads]
   );
 
-  const statCards: readonly StatMetric[] = useMemo(
+  const statCards: readonly { metric: StatMetric; onClick: () => void }[] = useMemo(
     () => [
       {
-        id: 'ag-total-leads',
-        label: 'Total Leads',
-        value: String(snapshot.metrics.totalLeads),
-        change: `${snapshot.metrics.leadsContacted} contacted`,
-        trend: 'neutral',
-        context: 'Live from Supabase',
-        icon: 'leads',
-        accent: 'navy',
+        metric: {
+          id: 'ag-total-leads',
+          label: 'Total Leads',
+          value: String(snapshot.metrics.totalLeads),
+          change: `${snapshot.metrics.leadsContacted} contacted`,
+          trend: 'neutral',
+          context: 'Click to view leads',
+          icon: 'leads',
+          accent: 'navy',
+        },
+        onClick: () => onNavigate('agent-leads'),
       },
       {
-        id: 'ag-new-leads',
-        label: 'New Leads',
-        value: String(snapshot.metrics.newLeads),
-        change: 'Awaiting contact',
-        trend: 'neutral',
-        context: 'Stage: New',
-        icon: 'leads',
-        accent: 'blue',
+        metric: {
+          id: 'ag-new-leads',
+          label: 'New Leads',
+          value: String(snapshot.metrics.newLeads),
+          change: 'Awaiting contact',
+          trend: 'neutral',
+          context: 'Click to view leads',
+          icon: 'leads',
+          accent: 'blue',
+        },
+        onClick: () => onNavigate('agent-leads'),
       },
       {
-        id: 'ag-in-progress',
-        label: 'Leads In Progress',
-        value: String(snapshot.metrics.leadsInProgress),
-        change: 'Active pipeline',
-        trend: snapshot.metrics.leadsInProgress > 0 ? 'up' : 'neutral',
-        context: 'Open non-New stages',
-        icon: 'qualified',
-        accent: 'blue',
+        metric: {
+          id: 'ag-in-progress',
+          label: 'Leads In Progress',
+          value: String(snapshot.metrics.leadsInProgress),
+          change: 'Active pipeline',
+          trend: snapshot.metrics.leadsInProgress > 0 ? 'up' : 'neutral',
+          context: 'Click to open pipeline',
+          icon: 'qualified',
+          accent: 'blue',
+        },
+        onClick: () => onNavigate('agent-pipeline'),
       },
       {
-        id: 'ag-meetings',
-        label: 'Meetings Scheduled',
-        value: String(snapshot.metrics.meetingsScheduled),
-        change: `${snapshot.metrics.meetingsCompleted} completed`,
-        trend: 'neutral',
-        context: 'Pending / accepted / rescheduled',
-        icon: 'meetings',
-        accent: 'navy',
+        metric: {
+          id: 'ag-meetings',
+          label: 'Meetings Scheduled',
+          value: String(snapshot.metrics.meetingsScheduled),
+          change: `${snapshot.metrics.meetingsCompleted} completed`,
+          trend: 'neutral',
+          context: 'Click to view meetings',
+          icon: 'meetings',
+          accent: 'navy',
+        },
+        onClick: () => onNavigate('agent-meetings'),
       },
       {
-        id: 'ag-proposals',
-        label: 'Proposals Submitted',
-        value: String(snapshot.metrics.proposalsSubmitted),
-        change: 'In review',
-        trend: snapshot.metrics.proposalsSubmitted > 0 ? 'up' : 'neutral',
-        context: 'Proposal stage',
-        icon: 'targets',
-        accent: 'amber',
+        metric: {
+          id: 'ag-proposals',
+          label: 'Proposals Submitted',
+          value: String(snapshot.metrics.proposalsSubmitted),
+          change: 'In review',
+          trend: snapshot.metrics.proposalsSubmitted > 0 ? 'up' : 'neutral',
+          context: 'Click to view leads',
+          icon: 'targets',
+          accent: 'amber',
+        },
+        onClick: () => onNavigate('agent-leads'),
       },
       {
-        id: 'ag-policies',
-        label: 'Policies Issued',
-        value: String(snapshot.metrics.policiesIssued),
-        change: 'All time WON',
-        trend: snapshot.metrics.policiesIssued > 0 ? 'up' : 'neutral',
-        context: 'Issued policies',
-        icon: 'qualified',
-        accent: 'green',
+        metric: {
+          id: 'ag-policies',
+          label: 'Policies Issued',
+          value: String(snapshot.metrics.policiesIssued),
+          change: 'All time WON',
+          trend: snapshot.metrics.policiesIssued > 0 ? 'up' : 'neutral',
+          context: 'Click to view leads',
+          icon: 'qualified',
+          accent: 'green',
+        },
+        onClick: () => onNavigate('agent-leads'),
       },
       {
-        id: 'ag-lost',
-        label: 'Lost Leads',
-        value: String(snapshot.metrics.lostLeads),
-        change: 'Retained in history',
-        trend: 'neutral',
-        context: 'Not deleted',
-        icon: 'leads',
-        accent: 'amber',
+        metric: {
+          id: 'ag-lost',
+          label: 'Lost Leads',
+          value: String(snapshot.metrics.lostLeads),
+          change: 'Retained in history',
+          trend: 'neutral',
+          context: 'Click to view leads',
+          icon: 'leads',
+          accent: 'amber',
+        },
+        onClick: () => onNavigate('agent-leads'),
       },
       {
-        id: 'ag-monthly-premium',
-        label: 'Monthly Premium',
-        value: formatInrCurrency(snapshot.metrics.monthlyPremium),
-        change: formatIstMonthLabel(monthKey),
-        trend: snapshot.metrics.monthlyPremium > 0 ? 'up' : 'neutral',
-        context: 'IST reporting month',
-        icon: 'targets',
-        accent: 'green',
+        metric: {
+          id: 'ag-monthly-premium',
+          label: 'Monthly Premium',
+          value: formatInrCurrency(snapshot.metrics.monthlyPremium),
+          change: formatIstMonthLabel(monthKey),
+          trend: snapshot.metrics.monthlyPremium > 0 ? 'up' : 'neutral',
+          context: 'Click to view performance',
+          icon: 'targets',
+          accent: 'green',
+        },
+        onClick: () => onNavigate('agent-performance'),
       },
     ],
-    [snapshot.metrics, monthKey]
+    [snapshot.metrics, monthKey, onNavigate]
   );
 
   const todayFollowUps = useMemo(
@@ -290,8 +314,8 @@ export function AgentDashboardPage({
               </p>
             </div>
             <div className="agent-stats-grid">
-              {statCards.map((metric) => (
-                <StatCard key={metric.id} metric={metric} />
+              {statCards.map(({ metric, onClick }) => (
+                <StatCard key={metric.id} metric={metric} onClick={onClick} />
               ))}
             </div>
           </section>

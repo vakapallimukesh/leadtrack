@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/global.css';
 import { AuthProvider } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import App from './App';
 
 const rootElement = document.getElementById('root');
@@ -16,6 +17,7 @@ createRoot(rootElement).render(
     <ErrorBoundary>
       <AuthProvider>
         <App />
+        <PwaUpdateBanner />
       </AuthProvider>
     </ErrorBoundary>
   </StrictMode>

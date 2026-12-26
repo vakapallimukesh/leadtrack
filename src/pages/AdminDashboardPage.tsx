@@ -136,50 +136,62 @@ export function AdminDashboardPage({
     };
   }, [snapshot]);
 
-  const statCards: readonly StatMetric[] = useMemo(
+  const statCards: readonly { metric: StatMetric; onClick: () => void }[] = useMemo(
     () => [
       {
-        id: 'kpi-dos',
-        label: 'Total Development Officers',
-        value: String(metrics.totalDos),
-        change: `${metrics.activeDos} active`,
-        trend: 'neutral',
-        context: 'Sample dev roster',
-        icon: 'leads',
-        accent: 'navy',
+        metric: {
+          id: 'kpi-dos',
+          label: 'Total Development Officers',
+          value: String(metrics.totalDos),
+          change: `${metrics.activeDos} active`,
+          trend: 'neutral',
+          context: 'Click to manage DOs',
+          icon: 'leads',
+          accent: 'navy',
+        },
+        onClick: () => onNavigate('admin-dos'),
       },
       {
-        id: 'kpi-agents',
-        label: 'Total Agents',
-        value: String(metrics.totalAgents),
-        change: `${metrics.activeAgents} active`,
-        trend: 'neutral',
-        context: 'Assigned to DOs',
-        icon: 'qualified',
-        accent: 'blue',
+        metric: {
+          id: 'kpi-agents',
+          label: 'Total Agents',
+          value: String(metrics.totalAgents),
+          change: `${metrics.activeAgents} active`,
+          trend: 'neutral',
+          context: 'Click to manage agents',
+          icon: 'qualified',
+          accent: 'blue',
+        },
+        onClick: () => onNavigate('admin-agents'),
       },
       {
-        id: 'kpi-leads',
-        label: 'Total Leads',
-        value: String(metrics.totalLeads),
-        change: `${metrics.openLeads} open · ${metrics.staleLeads} stale`,
-        trend: 'up',
-        context: 'Labelled sample leads',
-        icon: 'meetings',
-        accent: 'amber',
+        metric: {
+          id: 'kpi-leads',
+          label: 'Total Leads',
+          value: String(metrics.totalLeads),
+          change: `${metrics.openLeads} open · ${metrics.staleLeads} stale`,
+          trend: 'up',
+          context: 'Click to filter & drill down',
+          icon: 'meetings',
+          accent: 'amber',
+        },
+        onClick: () => onNavigate('advanced-analytics'),
       },
       {
-        id: 'kpi-policies',
-        label: 'Total Policies Issued',
-        value: String(metrics.policiesIssued),
-        change: `${metrics.conversionRate}% rate`,
-        trend: 'up',
-        context: 'WON stage sample leads',
-        icon: 'targets',
-        accent: 'green',
+        metric: {
+          id: 'kpi-policies',
+          label: 'Total Policies Issued',
+          value: String(metrics.policiesIssued),
+          change: `${metrics.conversionRate}% rate`,
+          trend: 'up',
+          context: 'Click to view analytics',
+          icon: 'targets',
+          accent: 'green',
+        },
+        onClick: () => onNavigate('advanced-analytics'),
       },
     ],
-    [metrics]
+    [metrics, onNavigate]
   );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -247,9 +259,9 @@ export function AdminDashboardPage({
       <section className="welcome-banner" aria-labelledby="welcome-banner-heading">
         <div className="welcome-banner__copy">
           <div className="welcome-banner__badges">
-            <StatusBadge label="Master Admin · Phase 4" tone="primary" showIndicator />
-            <span className="admin-dev-tag">
-              Sample Dev Data · Local Storage
+            <StatusBadge label="Master Admin" tone="primary" showIndicator />
+            <span className="welcome-banner__phase">
+              Live Supabase · RLS Protected
             </span>
           </div>
 
@@ -258,9 +270,9 @@ export function AdminDashboardPage({
           </h2>
 
           <p className="welcome-banner__message">
-            Manage Development Officers, Agents, Products, and Lead Pipeline
-            Stages from a single workspace. Records persist in browser local
-            storage for Phase 4 development preview until Supabase is integrated.
+            Manage Development Officers, Agents, Products, Lead Sources, Lead
+            Pipeline Stages, Direct Team Targets, and Meeting Requests from a
+            single Supabase-backed workspace.
           </p>
         </div>
 
@@ -319,13 +331,13 @@ export function AdminDashboardPage({
             Key Organization Metrics
           </h2>
           <p className="section-head__note">
-            Dynamically calculated from sample development data
+            Live from Supabase · Click any card to open matching records
           </p>
         </div>
 
         <div className="stats-grid">
-          {statCards.map((metric) => (
-            <StatCard key={metric.id} metric={metric} />
+          {statCards.map(({ metric, onClick }) => (
+            <StatCard key={metric.id} metric={metric} onClick={onClick} />
           ))}
         </div>
       </section>
@@ -344,7 +356,7 @@ export function AdminDashboardPage({
                 Updates from your Master Admin session
               </p>
             </div>
-            <span className="panel__pill">Sample Dev Log</span>
+            <span className="panel__pill">Activity Log</span>
           </div>
 
           {filteredActivities.length > 0 ? (
