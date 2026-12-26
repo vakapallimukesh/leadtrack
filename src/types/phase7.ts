@@ -58,6 +58,8 @@ export interface AssignableLead {
   readonly id: string;
   readonly prospectName: string;
   readonly mobileNumber: string;
+  readonly occupation: string | null;
+  readonly area: string | null;
   readonly agentId: string;
   readonly doId: string;
   readonly productId: string | null;
@@ -68,6 +70,7 @@ export interface AssignableLead {
   readonly premiumAmount: number;
   readonly expectedPremium: number;
   readonly policyIssuedAt: string | null;
+  readonly lastActivityAt: string;
   readonly createdAt: string;
 }
 
@@ -80,6 +83,9 @@ export interface AnalyticsFilterState {
   readonly doId: string;     // 'all' or uuid
   readonly productId: string;// 'all' or uuid
   readonly stageId: string;  // 'all' or uuid
+  readonly source: string;   // 'all' or source name
+  readonly area: string;     // 'all' or area string
+  readonly staleOnly: boolean;
 }
 
 export interface AnalyticsMonthlyRow {

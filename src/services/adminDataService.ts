@@ -81,6 +81,8 @@ interface DbLeadRow {
   agent_id: string;
   product_id: string | null;
   stage_id: string | null;
+  stage_classification?: string | null;
+  last_activity_at?: string | null;
   created_at: string;
 }
 
@@ -174,6 +176,8 @@ function mapLead(row: DbLeadRow): SampleLead {
     agentId: row.agent_id,
     productId: row.product_id ?? '',
     stageId: row.stage_id ?? '',
+    stageClassification: toClassification(row.stage_classification ?? 'OPEN'),
+    lastActivityAt: row.last_activity_at ?? row.created_at,
     createdAt: row.created_at,
   };
 }

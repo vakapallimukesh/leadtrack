@@ -18,6 +18,8 @@ import type {
   CreateFollowUpInput,
   CreateLeadInput,
   CreateMeetingRequestInput,
+  CreateVisitInput,
+  CustomerVisit,
   FollowUpStatus,
   UpdateAgentProfileInput,
   UpdateFollowUpInput,
@@ -64,6 +66,9 @@ export interface AgentDataContextValue {
   readonly updateProfile: (
     input: UpdateAgentProfileInput
   ) => Promise<AgentServiceResult<AgentProfile>>;
+  readonly logVisit: (
+    input: CreateVisitInput
+  ) => Promise<AgentServiceResult<CustomerVisit>>;
 }
 
 export const AgentDataContext = createContext<AgentDataContextValue | undefined>(undefined);
@@ -82,7 +87,9 @@ function createInitialSnapshot(monthKey: string): AgentSnapshot {
     profile: null,
     products: [],
     stages: [],
+    leadSources: [],
     leads: [],
+    visits: [],
     stageHistory: [],
     followUps: [],
     meetings: [],
@@ -102,6 +109,8 @@ function createInitialSnapshot(monthKey: string): AgentSnapshot {
       meetingsCompleted: 0,
       todayFollowUpsCount: 0,
       overdueFollowUpsCount: 0,
+      staleLeadsCount: 0,
+      visitsThisMonth: 0,
     },
     performance: {
       target: null,
@@ -260,6 +269,16 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
     [agentId, refresh]
   );
 
+  const logVisit = useCallback(
+    async (input: CreateVisitInput) => {
+      if (!agentId) return { ok: false as const, error: 'Not signed in as an agent.' };
+      const res = await agentDataService.logVisit(agentId, doId, input);
+      if (res.ok) await refresh();
+      return res;
+    },
+    [agentId, doId, refresh]
+  );
+
   const value = useMemo<AgentDataContextValue>(
     () => ({
       snapshot,
@@ -276,6 +295,7 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
       setFollowUpStatus,
       requestMeeting,
       updateProfile,
+      logVisit,
     }),
     [
       snapshot,
@@ -291,6 +311,7 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
       setFollowUpStatus,
       requestMeeting,
       updateProfile,
+      logVisit,
     ]
   );
 

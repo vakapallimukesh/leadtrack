@@ -12,6 +12,9 @@ import {
   formatIstDate,
   formatIstDateTime,
   formatTime12h,
+  isLeadStale,
+  istLocalInputToUtcIso,
+  utcIsoToIstLocalInput,
 } from '../utils/istDate';
 import { InboxEmptyIcon, RefreshIcon } from '../components/Icons';
 import { Modal } from '../components/Modal';
@@ -27,13 +30,21 @@ interface AgentLeadsPageProps {
 type SortKey = 'newest' | 'oldest' | 'name' | 'premium';
 
 export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps) {
-  const { snapshot, isLoading, refresh, updateLead, changeLeadStage } = useAgentData();
+  const { snapshot, isLoading, refresh, updateLead, changeLeadStage, logVisit } = useAgentData();
   const { notify } = useAdminData();
 
   const [localSearch, setLocalSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
+  const [staleOnly, setStaleOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>('newest');
+
+  const [visitLead, setVisitLead] = useState<AgentLead | null>(null);
+  const [visitAt, setVisitAt] = useState(() => utcIsoToIstLocalInput(new Date().toISOString()));
+  const [visitLocation, setVisitLocation] = useState('');
+  const [visitSummary, setVisitSummary] = useState('');
+  const [visitNextStep, setVisitNextStep] = useState('');
+  const [isLoggingVisit, setIsLoggingVisit] = useState(false);
 
   const [selectedLead, setSelectedLead] = useState<AgentLead | null>(null);
   const [profileTab, setProfileTab] = useState<'details' | 'activity' | 'history' | 'followups'>('details');
@@ -42,6 +53,8 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
   const [editName, setEditName] = useState('');
   const [editMobile, setEditMobile] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editOccupation, setEditOccupation] = useState('');
+  const [editArea, setEditArea] = useState('');
   const [editProductId, setEditProductId] = useState('');
   const [editSource, setEditSource] = useState<LeadSource>('Other');
   const [editExpectedPremium, setEditExpectedPremium] = useState('0');
@@ -67,15 +80,29 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
 
   const query = (localSearch || globalSearch).trim().toLowerCase();
 
+  const sourceOptions = useMemo(() => {
+    const active = snapshot.leadSources.filter((s) => s.status === 'active').map((s) => s.name);
+    return active.length > 0 ? active : [...LEAD_SOURCES];
+  }, [snapshot.leadSources]);
+
+  const visitCountByLead = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const v of snapshot.visits) m.set(v.leadId, (m.get(v.leadId) ?? 0) + 1);
+    return m;
+  }, [snapshot.visits]);
+
   const filteredLeads = useMemo(() => {
     const list = snapshot.leads.filter((lead) => {
       if (stageFilter !== 'all' && lead.stageId !== stageFilter) return false;
       if (sourceFilter !== 'all' && lead.leadSource !== sourceFilter) return false;
+      if (staleOnly && !isLeadStale(lead.stageClassification, lead.lastActivityAt)) return false;
       if (!query) return true;
       return (
         lead.prospectName.toLowerCase().includes(query) ||
         lead.mobileNumber.toLowerCase().includes(query) ||
         (lead.email ?? '').toLowerCase().includes(query) ||
+        (lead.area ?? '').toLowerCase().includes(query) ||
+        (lead.occupation ?? '').toLowerCase().includes(query) ||
         (lead.city ?? '').toLowerCase().includes(query) ||
         (lead.policyNumber ?? '').toLowerCase().includes(query)
       );
@@ -93,13 +120,15 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
       return Date.parse(b.createdAt) - Date.parse(a.createdAt);
     });
     return sorted;
-  }, [snapshot.leads, stageFilter, sourceFilter, query, sortBy]);
+  }, [snapshot.leads, stageFilter, sourceFilter, staleOnly, query, sortBy]);
 
   const openEditModal = (lead: AgentLead) => {
     setEditingLead(lead);
     setEditName(lead.prospectName);
     setEditMobile(lead.mobileNumber);
     setEditEmail(lead.email ?? '');
+    setEditOccupation(lead.occupation ?? '');
+    setEditArea(lead.area ?? '');
     setEditProductId(lead.productId ?? '');
     setEditSource(lead.leadSource);
     setEditExpectedPremium(String(lead.expectedPremium));
@@ -119,6 +148,8 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
         prospectName: editName,
         mobileNumber: editMobile,
         email: editEmail,
+        occupation: editOccupation,
+        area: editArea,
         productId: editProductId,
         leadSource: editSource,
         expectedPremium: Number(editExpectedPremium) || 0,
@@ -225,12 +256,20 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
               onChange={(e) => setSourceFilter(e.target.value)}
             >
               <option value="all">All Sources</option>
-              {LEAD_SOURCES.map((src) => (
+              {sourceOptions.map((src) => (
                 <option key={src} value={src}>
                   {src}
                 </option>
               ))}
             </select>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={staleOnly}
+                onChange={(e) => setStaleOnly(e.target.checked)}
+              />
+              Stale (14d+)
+            </label>
             <select
               className="admin-select"
               aria-label="Sort leads"
@@ -269,6 +308,21 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
                     <tr key={lead.id}>
                       <td>
                         <strong>{lead.prospectName}</strong>
+                        {isLeadStale(lead.stageClassification, lead.lastActivityAt) && (
+                          <span className="pill pill--lost" style={{ marginLeft: '0.35rem', fontSize: '0.68rem' }}>
+                            Stale 14d+
+                          </span>
+                        )}
+                        {(lead.area || lead.occupation) && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--neutral-600)' }}>
+                            {[lead.occupation, lead.area].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                        {(visitCountByLead.get(lead.id) ?? 0) > 0 && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--blue-600)' }}>
+                            {visitCountByLead.get(lead.id)} visit{(visitCountByLead.get(lead.id) ?? 0) === 1 ? '' : 's'}
+                          </div>
+                        )}
                         {lead.policyNumber && (
                           <div style={{ fontSize: '0.72rem', color: 'var(--green-700)' }}>
                             Policy: {lead.policyNumber}
@@ -311,6 +365,19 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
                             onClick={() => openEditModal(lead)}
                           >
                             Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-secondary--sm"
+                            onClick={() => {
+                              setVisitLead(lead);
+                              setVisitAt(utcIsoToIstLocalInput(new Date().toISOString()));
+                              setVisitLocation(lead.area ?? '');
+                              setVisitSummary('');
+                              setVisitNextStep('');
+                            }}
+                          >
+                            Log Visit
                           </button>
                           <button
                             type="button"
@@ -556,9 +623,17 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
             </select>
           </div>
           <div className="agent-form-field">
+            <label htmlFor="edit-occupation" className="agent-form-label">Occupation</label>
+            <input id="edit-occupation" className="admin-input" value={editOccupation} onChange={(e) => setEditOccupation(e.target.value)} />
+          </div>
+          <div className="agent-form-field">
+            <label htmlFor="edit-area" className="agent-form-label">Area / Locality</label>
+            <input id="edit-area" className="admin-input" value={editArea} onChange={(e) => setEditArea(e.target.value)} />
+          </div>
+          <div className="agent-form-field">
             <label htmlFor="edit-source" className="agent-form-label">Lead Source</label>
             <select id="edit-source" className="admin-select" value={editSource} onChange={(e) => setEditSource(e.target.value as LeadSource)}>
-              {LEAD_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="agent-form-field">
@@ -588,6 +663,70 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
           <div className="agent-form-field agent-form-field--full">
             <label htmlFor="edit-notes" className="agent-form-label">Notes</label>
             <textarea id="edit-notes" rows={2} className="admin-input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(visitLead)}
+        title="Log Customer Visit"
+        subtitle={visitLead ? `${visitLead.prospectName} · Counts toward monthly Meetings Held` : undefined}
+        size="sm"
+        onClose={() => !isLoggingVisit && setVisitLead(null)}
+        footer={
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setVisitLead(null)} disabled={isLoggingVisit}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={isLoggingVisit}
+              onClick={async () => {
+                if (!visitLead) return;
+                const iso = istLocalInputToUtcIso(visitAt);
+                if (!iso) {
+                  notify('error', 'Invalid date/time', 'Select a valid visit date and time (IST).');
+                  return;
+                }
+                setIsLoggingVisit(true);
+                const res = await logVisit({
+                  leadId: visitLead.id,
+                  visitedAt: iso,
+                  location: visitLocation,
+                  summary: visitSummary,
+                  nextStep: visitNextStep,
+                });
+                setIsLoggingVisit(false);
+                if (!res.ok) {
+                  notify('error', 'Could not log visit', res.error);
+                  return;
+                }
+                notify('success', 'Visit logged', res.message);
+                setVisitLead(null);
+              }}
+            >
+              {isLoggingVisit ? 'Saving...' : 'Save Visit'}
+            </button>
+          </>
+        }
+      >
+        <div className="agent-form-grid">
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="visit-at" className="agent-form-label">Visit Date &amp; Time (IST, not future) *</label>
+            <input id="visit-at" type="datetime-local" className="admin-input" value={visitAt} onChange={(e) => setVisitAt(e.target.value)} required />
+          </div>
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="visit-loc" className="agent-form-label">Location / Area</label>
+            <input id="visit-loc" className="admin-input" value={visitLocation} onChange={(e) => setVisitLocation(e.target.value)} />
+          </div>
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="visit-sum" className="agent-form-label">Visit Summary *</label>
+            <textarea id="visit-sum" rows={2} className="admin-input" value={visitSummary} onChange={(e) => setVisitSummary(e.target.value)} required />
+          </div>
+          <div className="agent-form-field agent-form-field--full">
+            <label htmlFor="visit-next" className="agent-form-label">Next Step</label>
+            <input id="visit-next" className="admin-input" value={visitNextStep} onChange={(e) => setVisitNextStep(e.target.value)} />
           </div>
         </div>
       </Modal>

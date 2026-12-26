@@ -5,6 +5,7 @@ import type {
   AgentDataService,
   AgentFollowUp,
   AgentLead,
+  AgentLeadSource,
   AgentLeadStage,
   AgentMeetingRequest,
   AgentMonthlyTarget,
@@ -17,6 +18,8 @@ import type {
   CreateFollowUpInput,
   CreateLeadInput,
   CreateMeetingRequestInput,
+  CreateVisitInput,
+  CustomerVisit,
   FollowUpStatus,
   LeadSource,
   LeadStageHistoryEntry,
@@ -30,6 +33,7 @@ import {
   combineIstDateTimeToUtcIso,
   getCurrentIstDateKey,
   getIstMonthUtcBounds,
+  isLeadStale,
 } from '../utils/istDate';
 import { isValidEmail, isValidMobileNumber, normalizeEmail } from '../utils/validation';
 
@@ -66,6 +70,8 @@ interface DbLeadRow {
   mobile_number?: string | null;
   email?: string | null;
   address?: string | null;
+  area?: string | null;
+  occupation?: string | null;
   city?: string | null;
   state?: string | null;
   pin_code?: string | null;
@@ -82,6 +88,7 @@ interface DbLeadRow {
   proposal_submitted_at?: string | null;
   policy_number?: string | null;
   policy_issued_at: string | null;
+  last_activity_at?: string | null;
   agent_id: string;
   do_id: string;
   created_at: string;
@@ -149,6 +156,25 @@ interface DbTargetRow {
   updated_at: string;
 }
 
+interface DbVisitRow {
+  id: string;
+  lead_id: string;
+  agent_id: string;
+  do_id: string;
+  visited_at: string;
+  location: string | null;
+  summary: string;
+  next_step: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface DbLeadSourceRow {
+  id: string;
+  name: string;
+  status: string;
+}
+
 interface DbActivityRow {
   id: string;
   lead_id: string | null;
@@ -167,16 +193,7 @@ function toAccountStatus(value: string): AccountStatus {
 }
 
 function toLeadSource(value: string | null | undefined): LeadSource {
-  switch (value) {
-    case 'Referral':
-    case 'Website':
-    case 'Social Media':
-    case 'Walk-in':
-    case 'Existing Customer':
-      return value;
-    default:
-      return 'Other';
-  }
+  return value?.trim() || 'Other';
 }
 
 function toStageClassification(value: string): 'OPEN' | 'WON' | 'LOST' {
@@ -227,6 +244,8 @@ function mapLead(row: DbLeadRow): AgentLead {
     mobileNumber: row.mobile_number ?? '',
     email: row.email ?? null,
     address: row.address ?? null,
+    area: row.area ?? null,
+    occupation: row.occupation ?? null,
     city: row.city ?? null,
     state: row.state ?? null,
     pinCode: row.pin_code ?? null,
@@ -243,6 +262,7 @@ function mapLead(row: DbLeadRow): AgentLead {
     proposalSubmittedAt: row.proposal_submitted_at ?? null,
     policyNumber: row.policy_number ?? null,
     policyIssuedAt: row.policy_issued_at ?? null,
+    lastActivityAt: row.last_activity_at ?? row.created_at,
     agentId: row.agent_id,
     doId: row.do_id,
     createdAt: row.created_at,
@@ -321,6 +341,29 @@ function mapTarget(row: DbTargetRow): AgentMonthlyTarget {
   };
 }
 
+function mapVisit(row: DbVisitRow): CustomerVisit {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    agentId: row.agent_id,
+    doId: row.do_id,
+    visitedAt: row.visited_at,
+    location: row.location,
+    summary: row.summary,
+    nextStep: row.next_step,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapLeadSource(row: DbLeadSourceRow): AgentLeadSource {
+  return {
+    id: row.id,
+    name: row.name,
+    status: toAccountStatus(row.status),
+  };
+}
+
 function mapActivity(row: DbActivityRow): AgentActivityLog {
   return {
     id: row.id,
@@ -365,6 +408,7 @@ function computeMetricsAndPerformance(
   stages: readonly AgentLeadStage[],
   followUps: readonly AgentFollowUp[],
   meetings: readonly AgentMeetingRequest[],
+  visits: readonly CustomerVisit[],
   targets: readonly AgentMonthlyTarget[],
   monthKey: string
 ): { metrics: AgentDashboardMetrics; performance: AgentPerformanceSummary } {
@@ -402,11 +446,13 @@ function computeMetricsAndPerformance(
   const totalPremiumAllTime = policiesIssuedAll.reduce((sum, l) => sum + l.premiumAmount, 0);
 
   const leadsInMonth = leads.filter((l) => isInMonthBounds(l.createdAt, startIso, endIso)).length;
+  const visitsInMonth = visits.filter((v) => isInMonthBounds(v.visitedAt, startIso, endIso)).length;
   const meetingsCompletedInMonth = meetings.filter(
     (m) =>
       m.status === 'completed' &&
-      isInMonthBounds(m.scheduledAt ?? m.updatedAt, startIso, endIso)
+      isInMonthBounds(m.completedAt ?? m.scheduledAt ?? m.updatedAt, startIso, endIso)
   ).length;
+  const staleLeadsCount = leads.filter((l) => isLeadStale(l.stageClassification, l.lastActivityAt)).length;
   const meetingsScheduled = meetings.filter(
     (m) =>
       m.status === 'pending' ||
@@ -448,11 +494,13 @@ function computeMetricsAndPerformance(
       meetingsCompleted,
       todayFollowUpsCount,
       overdueFollowUpsCount,
+      staleLeadsCount,
+      visitsThisMonth: visitsInMonth,
     },
     performance: {
       target: monthTarget,
       leads: computeProgress(monthTarget?.leadsTarget ?? 0, leadsInMonth),
-      meetings: computeProgress(monthTarget?.meetingsTarget ?? 0, meetingsCompletedInMonth),
+      meetings: computeProgress(monthTarget?.meetingsTarget ?? 0, visitsInMonth + meetingsCompletedInMonth),
       policies: computeProgress(monthTarget?.policiesTarget ?? 0, policiesInMonth.length),
       premium: computeProgress(monthTarget?.expectedPremiumTarget ?? 0, monthlyPremium),
     },
@@ -478,7 +526,9 @@ function emptySnapshot(
     profile: null,
     products: [],
     stages: [],
+    leadSources: [],
     leads: [],
+    visits: [],
     stageHistory: [],
     followUps: [],
     meetings: [],
@@ -498,6 +548,8 @@ function emptySnapshot(
       meetingsCompleted: 0,
       todayFollowUpsCount: 0,
       overdueFollowUpsCount: 0,
+      staleLeadsCount: 0,
+      visitsThisMonth: 0,
     },
     performance: {
       target: null,
@@ -555,7 +607,9 @@ export const agentDataService: AgentDataService = {
       profileRes,
       productsRes,
       stagesRes,
+      sourcesRes,
       leadsRes,
+      visitsRes,
       meetingsRes,
       targetsRes,
       followUpsRes,
@@ -571,8 +625,14 @@ export const agentDataService: AgentDataService = {
       supabaseRestRequest<DbLeadStageRow[]>(
         'lead_stages?select=id,name,stage_order,classification,status&order=stage_order.asc'
       ),
+      supabaseRestRequest<DbLeadSourceRow[]>(
+        'lead_sources?select=id,name,status&order=name.asc'
+      ),
       supabaseRestRequest<DbLeadRow[]>(
         `leads?agent_id=eq.${encodeURIComponent(agentId)}&select=*&order=created_at.desc`
+      ),
+      supabaseRestRequest<DbVisitRow[]>(
+        `customer_visits?agent_id=eq.${encodeURIComponent(agentId)}&select=*&order=visited_at.desc`
       ),
       supabaseRestRequest<DbMeetingRow[]>(
         `meeting_requests?agent_id=eq.${encodeURIComponent(agentId)}&select=id,agent_id,do_id,requested_to_role,lead_id,title,description,requested_at,scheduled_at,status,decline_reason,response_reason,outcome,completed_at,created_at,updated_at&order=requested_at.desc`
@@ -648,7 +708,9 @@ export const agentDataService: AgentDataService = {
 
     const products = productsRes.ok ? productsRes.data.map(mapProduct) : [];
     const stages = stagesRes.ok ? stagesRes.data.map(mapStage) : [];
+    const leadSources = sourcesRes.ok ? sourcesRes.data.map(mapLeadSource) : [];
     const leads = leadsRes.ok ? leadsRes.data.map(mapLead) : [];
+    const visits = visitsRes.ok ? visitsRes.data.map(mapVisit) : [];
     const meetings = meetingsRes.ok ? meetingsRes.data.map(mapMeeting) : [];
     const targets = targetsRes.ok ? targetsRes.data.map(mapTarget) : [];
     const followUps = followUpsRes.ok ? followUpsRes.data.map(mapFollowUp) : [];
@@ -660,6 +722,7 @@ export const agentDataService: AgentDataService = {
       stages,
       followUps,
       meetings,
+      visits,
       targets,
       monthKey
     );
@@ -672,7 +735,9 @@ export const agentDataService: AgentDataService = {
       profile,
       products,
       stages,
+      leadSources,
       leads,
+      visits,
       stageHistory,
       followUps,
       meetings,
@@ -724,6 +789,8 @@ export const agentDataService: AgentDataService = {
         mobile_number: mobileNumber,
         email,
         address: input.address?.trim() || null,
+        area: input.area?.trim() || null,
+        occupation: input.occupation?.trim() || null,
         city: input.city?.trim() || null,
         state: input.state?.trim() || null,
         pin_code: input.pinCode?.trim() || null,
@@ -800,6 +867,8 @@ export const agentDataService: AgentDataService = {
           mobile_number: mobileNumber,
           email,
           address: input.address?.trim() || null,
+          area: input.area?.trim() || null,
+          occupation: input.occupation?.trim() || null,
           city: input.city?.trim() || null,
           state: input.state?.trim() || null,
           pin_code: input.pinCode?.trim() || null,
@@ -1172,5 +1241,47 @@ export const agentDataService: AgentDataService = {
       },
       message: 'Profile updated successfully.',
     };
+  },
+
+  async logVisit(
+    agentId: string,
+    doId: string,
+    input: CreateVisitInput
+  ): Promise<AgentServiceResult<CustomerVisit>> {
+    if (!input.leadId) return { ok: false, error: 'Select a customer lead.' };
+    if (!input.summary.trim()) return { ok: false, error: 'Visit summary is required.' };
+    const visitedMs = Date.parse(input.visitedAt);
+    if (Number.isNaN(visitedMs)) return { ok: false, error: 'Select a valid visit date and time.' };
+    if (visitedMs > Date.now()) return { ok: false, error: 'Visit timestamp cannot be in the future.' };
+
+    const res = await supabaseRestRequest<DbVisitRow[]>('customer_visits', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        lead_id: input.leadId,
+        agent_id: agentId,
+        do_id: doId,
+        visited_at: new Date(visitedMs).toISOString(),
+        location: input.location?.trim() || null,
+        summary: input.summary.trim(),
+        next_step: input.nextStep?.trim() || null,
+      },
+    });
+
+    if (!res.ok) return { ok: false, error: res.error.message };
+    const row = res.data[0];
+    if (!row) return { ok: false, error: 'Visit was not returned by Supabase.' };
+
+    await logActivitySafe({
+      leadId: input.leadId,
+      agentId,
+      doId,
+      actorId: agentId,
+      activityType: 'visit_logged',
+      title: 'Customer visit logged',
+      notes: input.summary.trim(),
+    });
+
+    return { ok: true, data: mapVisit(row), message: 'Customer visit logged.' };
   },
 };

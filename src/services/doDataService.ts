@@ -3,6 +3,7 @@ import type {
   AgentMonthlyPerformance,
   CreateDoAgentInput,
   DoAgent,
+  DoCustomerVisit,
   DoDashboardMetrics,
   DoDataService,
   DoLeadRecord,
@@ -23,6 +24,7 @@ import {
 } from '../lib/supabaseConfig';
 import {
   getIstMonthUtcBounds,
+  isLeadStale,
   monthKeyToDbDate,
 } from '../utils/istDate';
 import {
@@ -49,7 +51,15 @@ interface DbLeadRow {
   stage_classification: string;
   premium_amount: number | string | null;
   policy_issued_at: string | null;
+  last_activity_at?: string | null;
   created_at: string;
+}
+
+interface DbVisitRow {
+  id: string;
+  lead_id: string;
+  agent_id: string;
+  visited_at: string;
 }
 
 interface DbTargetRow {
@@ -125,7 +135,17 @@ function mapLead(row: DbLeadRow): DoLeadRecord {
     stageClassification: cls,
     premiumAmount: Number(row.premium_amount ?? 0) || 0,
     policyIssuedAt: row.policy_issued_at,
+    lastActivityAt: row.last_activity_at ?? row.created_at,
     createdAt: row.created_at,
+  };
+}
+
+function mapVisit(row: DbVisitRow): DoCustomerVisit {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    agentId: row.agent_id,
+    visitedAt: row.visited_at,
   };
 }
 
@@ -192,6 +212,7 @@ function computeSnapshotMetricsAndPerformance(
   leads: readonly DoLeadRecord[],
   targets: readonly DoMonthlyTarget[],
   meetings: readonly DoMeetingRequest[],
+  visits: readonly DoCustomerVisit[],
   monthKey: string
 ): {
   metrics: DoDashboardMetrics;
@@ -206,19 +227,23 @@ function computeSnapshotMetricsAndPerformance(
       l.stageClassification === 'WON' &&
       isInMonthBounds(l.policyIssuedAt ?? l.createdAt, startIso, endIso)
   );
+  const visitsInMonth = visits.filter((v) => isInMonthBounds(v.visitedAt, startIso, endIso));
   const completedMeetingsInMonth = meetings.filter(
     (m) =>
       m.status === 'completed' &&
-      isInMonthBounds(m.scheduledAt ?? m.updatedAt, startIso, endIso)
+      isInMonthBounds(m.completedAt ?? m.scheduledAt ?? m.updatedAt, startIso, endIso)
   );
 
   const monthlyPremium = policiesInMonth.reduce((sum, l) => sum + l.premiumAmount, 0);
   const pendingMeetingRequests = meetings.filter((m) => m.status === 'pending').length;
+  const staleLeadsCount = leads.filter((l) => isLeadStale(l.stageClassification, l.lastActivityAt)).length;
 
   const performance: AgentMonthlyPerformance[] = agents.map((agent) => {
     const t = targetByAgent.get(agent.id) ?? null;
     const agentLeads = leadsInMonth.filter((l) => l.agentId === agent.id).length;
-    const agentMeetings = completedMeetingsInMonth.filter((m) => m.agentId === agent.id).length;
+    const agentVisits = visitsInMonth.filter((v) => v.agentId === agent.id).length;
+    const agentMeetings =
+      agentVisits + completedMeetingsInMonth.filter((m) => m.agentId === agent.id).length;
     const agentPoliciesList = policiesInMonth.filter((l) => l.agentId === agent.id);
     const agentPolicies = agentPoliciesList.length;
     const agentPremium = agentPoliciesList.reduce((sum, l) => sum + l.premiumAmount, 0);
@@ -240,7 +265,8 @@ function computeSnapshotMetricsAndPerformance(
     policiesIssued: policiesInMonth.length,
     monthlyPremium,
     pendingMeetingRequests,
-    meetingsHeldThisMonth: completedMeetingsInMonth.length,
+    meetingsHeldThisMonth: visitsInMonth.length + completedMeetingsInMonth.length,
+    staleLeadsCount,
   };
 
   return { metrics, performance };
@@ -267,6 +293,7 @@ function emptySnapshot(
       monthlyPremium: 0,
       pendingMeetingRequests: 0,
       meetingsHeldThisMonth: 0,
+      staleLeadsCount: 0,
     },
     performance: [],
     loadedAt: new Date().toISOString(),
@@ -304,7 +331,7 @@ export class SupabaseDoDataService implements DoDataService {
     const encodedDoId = encodeURIComponent(doId);
     const dbMonth = encodeURIComponent(monthKeyToDbDate(monthKey));
 
-    const [agentsRes, leadsRes, targetsRes, meetingsRes] = await Promise.all([
+    const [agentsRes, leadsRes, targetsRes, meetingsRes, visitsRes] = await Promise.all([
       supabaseRestRequest<DbProfileRow[]>(
         `profiles?role=eq.agent&assigned_do_id=eq.${encodedDoId}&order=created_at.desc`
       ),
@@ -317,6 +344,9 @@ export class SupabaseDoDataService implements DoDataService {
       supabaseRestRequest<DbMeetingRow[]>(
         'meeting_requests?requested_to_role=eq.development_officer&order=requested_at.desc'
       ),
+      supabaseRestRequest<DbVisitRow[]>(
+        `customer_visits?do_id=eq.${encodedDoId}&select=id,lead_id,agent_id,visited_at`
+      ),
     ]);
 
     const firstError = [agentsRes, leadsRes, targetsRes, meetingsRes].find((r) => !r.ok);
@@ -328,12 +358,14 @@ export class SupabaseDoDataService implements DoDataService {
     const leads = leadsRes.ok ? leadsRes.data.map(mapLead) : [];
     const targets = targetsRes.ok ? targetsRes.data.map(mapTarget) : [];
     const meetings = meetingsRes.ok ? meetingsRes.data.map(mapMeeting) : [];
+    const visits = visitsRes.ok ? visitsRes.data.map(mapVisit) : [];
 
     const { metrics, performance } = computeSnapshotMetricsAndPerformance(
       agents,
       leads,
       targets,
       meetings,
+      visits,
       monthKey
     );
 

@@ -64,6 +64,8 @@ export interface SampleLead {
   readonly agentId: string;
   readonly productId: string;
   readonly stageId: string;
+  readonly stageClassification: LeadStageClassification;
+  readonly lastActivityAt: string;
   readonly createdAt: string;
 }
 

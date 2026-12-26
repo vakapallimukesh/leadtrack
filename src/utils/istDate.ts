@@ -166,6 +166,25 @@ export function getRecentIstMonthOptions(count = 12): readonly { value: string; 
   return options;
 }
 
+export const STALE_LEAD_DAYS = 14;
+const STALE_LEAD_MS = STALE_LEAD_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * A lead is stale if it is OPEN and has had no stage change, note, visit, or
+ * follow-up update for at least 14 days. WON and LOST leads are never stale.
+ */
+export function isLeadStale(
+  stageClassification: 'OPEN' | 'WON' | 'LOST' | string,
+  lastActivityAt: string | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (stageClassification !== 'OPEN') return false;
+  if (!lastActivityAt) return false;
+  const ts = Date.parse(lastActivityAt);
+  if (Number.isNaN(ts)) return false;
+  return nowMs - ts >= STALE_LEAD_MS;
+}
+
 /**
  * Returns the IST date key ("YYYY-MM-DD") for any ISO timestamp.
  */

@@ -3,6 +3,7 @@ import type { NavSectionId, StatMetric } from '../types/common';
 import type { AuthUser } from '../types/auth';
 import type { AdminActivityCategory } from '../types/admin';
 import { useAdminData } from '../hooks/useAdminData';
+import { isLeadStale } from '../utils/istDate';
 import { formatRelativeTime } from '../utils/validation';
 import {
   ArrowRightIcon,
@@ -111,6 +112,9 @@ export function AdminDashboardPage({
     const totalLeads = snapshot.sampleLeads.length;
     const policiesIssued = snapshot.sampleLeads.filter((l) => wonStageIds.has(l.stageId)).length;
     const lostLeads = snapshot.sampleLeads.filter((l) => lostStageIds.has(l.stageId)).length;
+    const staleLeads = snapshot.sampleLeads.filter((l) =>
+      isLeadStale(l.stageClassification, l.lastActivityAt)
+    ).length;
     const openLeads = Math.max(0, totalLeads - policiesIssued - lostLeads);
     const conversionRate =
       totalLeads > 0 ? Math.round((policiesIssued / totalLeads) * 100) : 0;
@@ -126,6 +130,7 @@ export function AdminDashboardPage({
       totalLeads,
       policiesIssued,
       lostLeads,
+      staleLeads,
       openLeads,
       conversionRate,
     };
@@ -157,7 +162,7 @@ export function AdminDashboardPage({
         id: 'kpi-leads',
         label: 'Total Leads',
         value: String(metrics.totalLeads),
-        change: `${metrics.openLeads} open`,
+        change: `${metrics.openLeads} open · ${metrics.staleLeads} stale`,
         trend: 'up',
         context: 'Labelled sample leads',
         icon: 'meetings',

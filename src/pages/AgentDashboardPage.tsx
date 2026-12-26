@@ -235,6 +235,25 @@ export function AgentDashboardPage({
         </div>
       ))}
 
+      {snapshot.metrics.staleLeadsCount > 0 && (
+        <div className="agent-warning-banner" role="status">
+          <AlertCircleIcon size={18} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 1, flexWrap: 'wrap', gap: '0.5rem' }}>
+            <span>
+              <strong>{snapshot.metrics.staleLeadsCount}</strong> stale lead
+              {snapshot.metrics.staleLeadsCount === 1 ? '' : 's'} (no stage change, note, visit, or follow-up update for 14+ days).
+            </span>
+            <button
+              type="button"
+              className="btn-secondary btn-secondary--sm"
+              onClick={() => onNavigate('agent-leads')}
+            >
+              Review Stale Leads
+            </button>
+          </div>
+        </div>
+      )}
+
       {overdueFollowUps.length > 0 && (
         <div className="agent-warning-banner agent-warning-banner--error" role="alert">
           <AlertCircleIcon size={18} />

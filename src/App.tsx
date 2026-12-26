@@ -46,6 +46,8 @@ import { LoginPage } from './pages/LoginPage';
 import { ManageAgentsPage } from './pages/ManageAgentsPage';
 import { ManageDosPage } from './pages/ManageDosPage';
 import { ManageLeadStagesPage } from './pages/ManageLeadStagesPage';
+import { ManageLeadSourcesPage } from './pages/ManageLeadSourcesPage';
+import { AdminTargetsPage } from './pages/AdminTargetsPage';
 import { AdminMeetingsPage } from './pages/AdminMeetingsPage';
 import { ManageProductsPage } from './pages/ManageProductsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
@@ -64,6 +66,8 @@ const SECTION_PATHS: Readonly<Record<Exclude<NavSectionId, 'dashboard'>, string>
   'admin-agents': '/admin/agents',
   'admin-products': '/admin/products',
   'admin-stages': '/admin/lead-stages',
+  'admin-lead-sources': '/admin/lead-sources',
+  'admin-targets': '/admin/targets',
   'admin-meetings': '/admin/meetings',
   'do-agents': '/do/agents',
   'do-targets': '/do/targets',
@@ -88,6 +92,8 @@ const ROLE_ROUTE_ALLOWLIST: Readonly<Record<string, readonly UserRole[]>> = {
   '/admin/agents': ['master_admin'],
   '/admin/products': ['master_admin'],
   '/admin/lead-stages': ['master_admin'],
+  '/admin/lead-sources': ['master_admin'],
+  '/admin/targets': ['master_admin'],
   '/admin/meetings': ['master_admin'],
   [ROLE_DASHBOARD_PATHS.development_officer]: ['development_officer'],
   '/do/agents': ['development_officer'],
@@ -117,6 +123,8 @@ function getActiveSectionFromPath(
   if (pathname === '/admin/agents') return 'admin-agents';
   if (pathname === '/admin/products') return 'admin-products';
   if (pathname === '/admin/lead-stages') return 'admin-stages';
+  if (pathname === '/admin/lead-sources') return 'admin-lead-sources';
+  if (pathname === '/admin/targets') return 'admin-targets';
   if (pathname === '/admin/meetings') return 'admin-meetings';
   if (pathname === '/do/agents') return 'do-agents';
   if (pathname === '/do/targets') return 'do-targets';
@@ -360,6 +368,32 @@ function AppShell() {
           onGoToOwnDashboard={(path) => navigate(path, { replace: true })}
         >
           <ManageLeadStagesPage />
+        </ProtectedRoute>
+      );
+    }
+
+    if (pathname === '/admin/lead-sources') {
+      return (
+        <ProtectedRoute
+          allowedRoles={['master_admin']}
+          currentPath={pathname}
+          onRedirectToLogin={handleRedirectToLogin}
+          onGoToOwnDashboard={(path) => navigate(path, { replace: true })}
+        >
+          <ManageLeadSourcesPage />
+        </ProtectedRoute>
+      );
+    }
+
+    if (pathname === '/admin/targets') {
+      return (
+        <ProtectedRoute
+          allowedRoles={['master_admin']}
+          currentPath={pathname}
+          onRedirectToLogin={handleRedirectToLogin}
+          onGoToOwnDashboard={(path) => navigate(path, { replace: true })}
+        >
+          <AdminTargetsPage />
         </ProtectedRoute>
       );
     }
@@ -612,6 +646,8 @@ function AppShell() {
       activeSection !== 'admin-agents' &&
       activeSection !== 'admin-products' &&
       activeSection !== 'admin-stages' &&
+      activeSection !== 'admin-lead-sources' &&
+      activeSection !== 'admin-targets' &&
       activeSection !== 'admin-meetings' &&
       activeSection !== 'do-agents' &&
       activeSection !== 'do-targets' &&

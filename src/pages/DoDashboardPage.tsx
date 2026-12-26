@@ -168,6 +168,20 @@ export function DoDashboardPage({
         </div>
       </section>
 
+      {snapshot.metrics.staleLeadsCount > 0 && (
+        <div className="do-config-alert" role="status">
+          <AlertCircleIcon size={20} />
+          <div className="do-config-alert__copy">
+            <p className="do-config-alert__title">
+              {snapshot.metrics.staleLeadsCount} Stale Lead{snapshot.metrics.staleLeadsCount === 1 ? '' : 's'} (14+ days inactive)
+            </p>
+            <p>
+              Open leads with no stage change, note, customer visit, or follow-up update in the last 14 days. WON and LOST leads are excluded.
+            </p>
+          </div>
+        </div>
+      )}
+
       {snapshot.error && (
         <div
           className={`do-config-alert${snapshot.isConfigured ? ' do-config-alert--error' : ''}`}

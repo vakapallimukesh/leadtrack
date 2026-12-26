@@ -9,7 +9,7 @@ export const LEAD_SOURCES = [
   'Other',
 ] as const;
 
-export type LeadSource = (typeof LEAD_SOURCES)[number];
+export type LeadSource = string;
 
 export const LOST_REASONS = [
   'Customer not interested',
@@ -35,7 +35,9 @@ export type ActivityType =
   | 'meeting_status_changed'
   | 'proposal_submitted'
   | 'policy_issued'
-  | 'lead_lost';
+  | 'lead_lost'
+  | 'note_added'
+  | 'visit_logged';
 
 export interface AgentProfile {
   readonly id: string;
@@ -71,6 +73,8 @@ export interface AgentLead {
   readonly mobileNumber: string;
   readonly email: string | null;
   readonly address: string | null;
+  readonly area: string | null;
+  readonly occupation: string | null;
   readonly city: string | null;
   readonly state: string | null;
   readonly pinCode: string | null;
@@ -87,10 +91,38 @@ export interface AgentLead {
   readonly proposalSubmittedAt: string | null;
   readonly policyNumber: string | null;
   readonly policyIssuedAt: string | null;
+  readonly lastActivityAt: string;
   readonly agentId: string;
   readonly doId: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface AgentLeadSource {
+  readonly id: string;
+  readonly name: string;
+  readonly status: AccountStatus;
+}
+
+export interface CustomerVisit {
+  readonly id: string;
+  readonly leadId: string;
+  readonly agentId: string;
+  readonly doId: string;
+  readonly visitedAt: string;
+  readonly location: string | null;
+  readonly summary: string;
+  readonly nextStep: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CreateVisitInput {
+  readonly leadId: string;
+  readonly visitedAt: string; // ISO UTC
+  readonly location?: string;
+  readonly summary: string;
+  readonly nextStep?: string;
 }
 
 export interface LeadStageHistoryEntry {
@@ -181,6 +213,8 @@ export interface AgentDashboardMetrics {
   readonly meetingsCompleted: number;
   readonly todayFollowUpsCount: number;
   readonly overdueFollowUpsCount: number;
+  readonly staleLeadsCount: number;
+  readonly visitsThisMonth: number;
 }
 
 export interface AgentPerformanceSummary {
@@ -199,7 +233,9 @@ export interface AgentSnapshot {
   readonly profile: AgentProfile | null;
   readonly products: readonly AgentProduct[];
   readonly stages: readonly AgentLeadStage[];
+  readonly leadSources: readonly AgentLeadSource[];
   readonly leads: readonly AgentLead[];
+  readonly visits: readonly CustomerVisit[];
   readonly stageHistory: readonly LeadStageHistoryEntry[];
   readonly followUps: readonly AgentFollowUp[];
   readonly meetings: readonly AgentMeetingRequest[];
@@ -217,6 +253,8 @@ export interface CreateLeadInput {
   readonly stageId: string;
   readonly email?: string;
   readonly address?: string;
+  readonly area?: string;
+  readonly occupation?: string;
   readonly city?: string;
   readonly state?: string;
   readonly pinCode?: string;
@@ -232,6 +270,8 @@ export interface UpdateLeadInput {
   readonly productId: string;
   readonly email?: string;
   readonly address?: string;
+  readonly area?: string;
+  readonly occupation?: string;
   readonly city?: string;
   readonly state?: string;
   readonly pinCode?: string;
@@ -333,4 +373,9 @@ export interface AgentDataService {
     agentId: string,
     input: UpdateAgentProfileInput
   ): Promise<AgentServiceResult<AgentProfile>>;
+  logVisit(
+    agentId: string,
+    doId: string,
+    input: CreateVisitInput
+  ): Promise<AgentServiceResult<CustomerVisit>>;
 }

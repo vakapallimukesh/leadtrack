@@ -70,6 +70,7 @@ const EMPTY_SNAPSHOT: DoSnapshot = {
     monthlyPremium: 0,
     pendingMeetingRequests: 0,
     meetingsHeldThisMonth: 0,
+    staleLeadsCount: 0,
   },
   performance: [],
   loadedAt: '',

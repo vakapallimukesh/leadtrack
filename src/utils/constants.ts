@@ -92,6 +92,20 @@ export const MASTER_ADMIN_NAV_ITEMS: readonly NavItem[] = [
     group: 'main',
   },
   {
+    id: 'admin-lead-sources',
+    label: 'Lead Sources',
+    description: 'Add, rename, activate, or deactivate lead sources',
+    icon: 'package',
+    group: 'main',
+  },
+  {
+    id: 'admin-targets',
+    label: 'Direct Team Targets',
+    description: 'Set monthly targets and track actuals for Master Admin direct agents',
+    icon: 'targets',
+    group: 'main',
+  },
+  {
     id: 'admin-meetings',
     label: 'Meeting Requests',
     description: 'View and respond to meeting requests across the organization',
@@ -456,6 +470,8 @@ export const SECTION_PLACEHOLDERS: Readonly<
       | 'admin-agents'
       | 'admin-products'
       | 'admin-stages'
+      | 'admin-lead-sources'
+      | 'admin-targets'
       | 'admin-meetings'
       | 'do-agents'
       | 'do-targets'

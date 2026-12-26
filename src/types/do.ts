@@ -35,7 +35,15 @@ export interface DoLeadRecord {
   readonly stageClassification: 'OPEN' | 'WON' | 'LOST';
   readonly premiumAmount: number;
   readonly policyIssuedAt: string | null;
+  readonly lastActivityAt: string;
   readonly createdAt: string;
+}
+
+export interface DoCustomerVisit {
+  readonly id: string;
+  readonly leadId: string;
+  readonly agentId: string;
+  readonly visitedAt: string;
 }
 
 export interface DoMonthlyTarget {
@@ -96,6 +104,7 @@ export interface DoDashboardMetrics {
   readonly monthlyPremium: number;
   readonly pendingMeetingRequests: number;
   readonly meetingsHeldThisMonth: number;
+  readonly staleLeadsCount: number;
 }
 
 export interface DoSnapshot {

@@ -19,12 +19,18 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
 
   const activeProducts = snapshot.products.filter((p) => p.status === 'active');
   const activeStages = snapshot.stages.filter((s) => s.status === 'active');
+  const activeSourceOptions =
+    snapshot.leadSources.filter((s) => s.status === 'active').length > 0
+      ? snapshot.leadSources.filter((s) => s.status === 'active').map((s) => s.name)
+      : [...LEAD_SOURCES];
 
   const [prospectName, setProspectName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [productId, setProductId] = useState('');
   const [stageId, setStageId] = useState('');
   const [email, setEmail] = useState('');
+  const [occupation, setOccupation] = useState('');
+  const [area, setArea] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
@@ -98,6 +104,8 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
         productId,
         stageId,
         email,
+        occupation,
+        area,
         address,
         city,
         state,
@@ -260,7 +268,7 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
               value={leadSource}
               onChange={(e) => setLeadSource(e.target.value as LeadSource)}
             >
-              {LEAD_SOURCES.map((src) => (
+              {activeSourceOptions.map((src) => (
                 <option key={src} value={src}>
                   {src}
                 </option>
@@ -296,6 +304,34 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
               className="admin-input"
               value={dateOfBirth}
               onChange={(e) => setDateOfBirth(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-occupation" className="agent-form-label">
+              Occupation
+            </label>
+            <input
+              id="lead-occupation"
+              type="text"
+              className="admin-input"
+              placeholder="e.g. Teacher, Engineer, Business"
+              value={occupation}
+              onChange={(e) => setOccupation(e.target.value)}
+            />
+          </div>
+
+          <div className="agent-form-field">
+            <label htmlFor="lead-area" className="agent-form-label">
+              Area / Locality
+            </label>
+            <input
+              id="lead-area"
+              type="text"
+              className="admin-input"
+              placeholder="e.g. Bhimavaram, Tanuku"
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
             />
           </div>
 

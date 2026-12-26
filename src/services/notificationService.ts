@@ -214,6 +214,8 @@ export const notificationService = {
         id: string;
         prospect_name: string;
         mobile_number?: string | null;
+        occupation?: string | null;
+        area?: string | null;
         agent_id: string;
         do_id: string;
         product_id: string | null;
@@ -224,6 +226,7 @@ export const notificationService = {
         premium_amount: number | string | null;
         expected_premium?: number | string | null;
         policy_issued_at: string | null;
+        last_activity_at?: string | null;
         created_at: string;
       }[]>('leads?select=*&order=created_at.desc'),
       supabaseRestRequest<{
@@ -248,6 +251,8 @@ export const notificationService = {
         id: r.id,
         prospectName: r.prospect_name,
         mobileNumber: r.mobile_number ?? '',
+        occupation: r.occupation ?? null,
+        area: r.area ?? null,
         agentId: r.agent_id,
         doId: r.do_id,
         productId: r.product_id,
@@ -261,6 +266,7 @@ export const notificationService = {
         premiumAmount: Number(r.premium_amount ?? 0) || 0,
         expectedPremium: Number(r.expected_premium ?? 0) || 0,
         policyIssuedAt: r.policy_issued_at,
+        lastActivityAt: r.last_activity_at ?? r.created_at,
         createdAt: r.created_at,
       })),
       profiles: profilesRes.ok
@@ -354,6 +360,8 @@ export const notificationService = {
         id: string;
         prospect_name: string;
         mobile_number?: string | null;
+        occupation?: string | null;
+        area?: string | null;
         agent_id: string;
         do_id: string;
         product_id: string | null;
@@ -364,6 +372,7 @@ export const notificationService = {
         premium_amount: number | string | null;
         expected_premium?: number | string | null;
         policy_issued_at: string | null;
+        last_activity_at?: string | null;
         created_at: string;
       }[]>('leads?select=*&order=created_at.desc'),
       supabaseRestRequest<{
@@ -423,6 +432,8 @@ export const notificationService = {
         id: r.id,
         prospectName: r.prospect_name,
         mobileNumber: r.mobile_number ?? '',
+        occupation: r.occupation ?? null,
+        area: r.area ?? null,
         agentId: r.agent_id,
         doId: r.do_id,
         productId: r.product_id,
@@ -436,6 +447,7 @@ export const notificationService = {
         premiumAmount: Number(r.premium_amount ?? 0) || 0,
         expectedPremium: Number(r.expected_premium ?? 0) || 0,
         policyIssuedAt: r.policy_issued_at,
+        lastActivityAt: r.last_activity_at ?? r.created_at,
         createdAt: r.created_at,
       })),
       followUps: fuRes.ok

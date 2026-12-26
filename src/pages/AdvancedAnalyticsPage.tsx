@@ -5,16 +5,21 @@ import type {
   AnalyticsFilterState,
   AnalyticsGroupRow,
   AnalyticsMonthlyRow,
+  AssignableLead,
 } from '../types/phase7';
 import type { StatMetric } from '../types/common';
 import { notificationService } from '../services/notificationService';
+import { downloadCsv } from '../utils/csvExport';
 import {
   formatInrCurrency,
+  formatIstDate,
   formatIstMonthLabel,
   getIstDateKeyFromIso,
   getIstMonthKeyFromIso,
+  isLeadStale,
 } from '../utils/istDate';
 import { AlertCircleIcon, RefreshIcon } from '../components/Icons';
+import { Modal } from '../components/Modal';
 import { StatCard } from '../components/StatCard';
 import './AdminShared.css';
 import './AgentDashboard.css';
@@ -28,6 +33,9 @@ const INITIAL_FILTERS: AnalyticsFilterState = {
   doId: 'all',
   productId: 'all',
   stageId: 'all',
+  source: 'all',
+  area: 'all',
+  staleOnly: false,
 };
 
 export function AdvancedAnalyticsPage() {
@@ -43,6 +51,7 @@ export function AdvancedAnalyticsPage() {
   });
   const [filters, setFilters] = useState<AnalyticsFilterState>(INITIAL_FILTERS);
   const [isLoading, setIsLoading] = useState(false);
+  const [drilldown, setDrilldown] = useState<{ title: string; leads: readonly AssignableLead[] } | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -73,6 +82,27 @@ export function AdvancedAnalyticsPage() {
     return [...years].sort().reverse();
   }, [data.leads]);
 
+  const sourceOptions = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of data.leads) if (l.leadSource) s.add(l.leadSource);
+    return [...s].sort();
+  }, [data.leads]);
+
+  const areaOptions = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of data.leads) if (l.area?.trim()) s.add(l.area.trim());
+    return [...s].sort();
+  }, [data.leads]);
+
+  const stageNameById = useMemo(
+    () => new Map(data.stages.map((s) => [s.id, s.name])),
+    [data.stages]
+  );
+  const productNameById = useMemo(
+    () => new Map(data.products.map((p) => [p.id, p.name])),
+    [data.products]
+  );
+
   const filteredLeads = useMemo(() => {
     return data.leads.filter((l) => {
       const dateStr = getIstDateKeyFromIso(l.createdAt);
@@ -84,6 +114,9 @@ export function AdvancedAnalyticsPage() {
       if (filters.doId !== 'all' && l.doId !== filters.doId) return false;
       if (filters.productId !== 'all' && l.productId !== filters.productId) return false;
       if (filters.stageId !== 'all' && l.stageId !== filters.stageId) return false;
+      if (filters.source !== 'all' && l.leadSource !== filters.source) return false;
+      if (filters.area !== 'all' && (l.area ?? '').trim() !== filters.area) return false;
+      if (filters.staleOnly && !isLeadStale(l.stageClassification, l.lastActivityAt)) return false;
       return true;
     });
   }, [data.leads, filters]);
@@ -115,21 +148,78 @@ export function AdvancedAnalyticsPage() {
   const summary = useMemo(() => {
     const total = filteredLeads.length;
     const won = filteredLeads.filter((l) => l.stageClassification === 'WON');
+    const lost = filteredLeads.filter((l) => l.stageClassification === 'LOST');
+    const stale = filteredLeads.filter((l) => isLeadStale(l.stageClassification, l.lastActivityAt));
     const conversionPct = total > 0 ? Math.round((won.length / total) * 100) : 0;
     const totalPremium = won.reduce((s, l) => s + l.premiumAmount, 0);
     const fuDone = filteredFollowUps.filter((f) => f.status === 'completed').length;
     const fuRate = filteredFollowUps.length > 0 ? Math.round((fuDone / filteredFollowUps.length) * 100) : 0;
     const mtgDone = filteredMeetings.filter((m) => m.status === 'completed').length;
     const mtgRate = filteredMeetings.length > 0 ? Math.round((mtgDone / filteredMeetings.length) * 100) : 0;
-    return { total, policies: won.length, conversionPct, totalPremium, fuRate, fuDone, mtgRate, mtgDone };
+    return { total, won, lost, stale, policies: won.length, conversionPct, totalPremium, fuRate, fuDone, mtgRate, mtgDone };
   }, [filteredLeads, filteredFollowUps, filteredMeetings]);
 
-  const kpiCards: readonly StatMetric[] = [
-    { id: 'an-leads', label: 'Leads Generated', value: String(summary.total), change: 'Filtered range', trend: 'neutral', context: 'Live Supabase', icon: 'leads', accent: 'navy' },
-    { id: 'an-conv', label: 'Conversion Rate', value: `${summary.conversionPct}%`, change: `${summary.policies} policies`, trend: summary.conversionPct > 0 ? 'up' : 'neutral', context: 'WON / total leads', icon: 'qualified', accent: 'green' },
-    { id: 'an-prem', label: 'Total Premium', value: formatInrCurrency(summary.totalPremium), change: 'WON leads', trend: summary.totalPremium > 0 ? 'up' : 'neutral', context: 'Issued policies', icon: 'targets', accent: 'green' },
-    { id: 'an-fu', label: 'Follow-up Completion', value: `${summary.fuRate}%`, change: `${summary.fuDone} / ${filteredFollowUps.length}`, trend: 'neutral', context: 'follow_ups table', icon: 'meetings', accent: 'blue' },
-    { id: 'an-mtg', label: 'Meeting Completion', value: `${summary.mtgRate}%`, change: `${summary.mtgDone} / ${filteredMeetings.length}`, trend: 'neutral', context: 'meeting_requests table', icon: 'meetings', accent: 'amber' },
+  const exportLeadsCsv = (rows: readonly AssignableLead[], label: string) => {
+    downloadCsv(
+      `leadtrack-${label}-${getIstDateKeyFromIso(new Date().toISOString())}.csv`,
+      [
+        'Prospect Name',
+        'Mobile',
+        'Occupation',
+        'Area',
+        'Source',
+        'Product',
+        'Stage',
+        'Classification',
+        'Agent',
+        'Owner (DO/Admin)',
+        'Expected Premium',
+        'Actual Premium',
+        'Stale (14d+)',
+        'Created (IST)',
+      ],
+      rows.map((l) => [
+        l.prospectName,
+        l.mobileNumber,
+        l.occupation ?? '',
+        l.area ?? '',
+        l.leadSource,
+        l.productId ? (productNameById.get(l.productId) ?? '') : '',
+        l.stageId ? (stageNameById.get(l.stageId) ?? '') : '',
+        l.stageClassification,
+        profileName.get(l.agentId) ?? l.agentId,
+        profileName.get(l.doId) ?? l.doId,
+        l.expectedPremium,
+        l.premiumAmount,
+        isLeadStale(l.stageClassification, l.lastActivityAt) ? 'Yes' : 'No',
+        getIstDateKeyFromIso(l.createdAt),
+      ])
+    );
+  };
+
+  const kpiCards: readonly { metric: StatMetric; onClick?: () => void }[] = [
+    {
+      metric: { id: 'an-leads', label: 'Leads Generated', value: String(summary.total), change: 'Click to drill down', trend: 'neutral', context: 'Filtered range', icon: 'leads', accent: 'navy' },
+      onClick: () => setDrilldown({ title: `Matching Leads (${summary.total})`, leads: filteredLeads }),
+    },
+    {
+      metric: { id: 'an-conv', label: 'Policies Issued', value: String(summary.policies), change: `${summary.conversionPct}% conv.`, trend: summary.conversionPct > 0 ? 'up' : 'neutral', context: 'Click to drill down', icon: 'qualified', accent: 'green' },
+      onClick: () => setDrilldown({ title: `Issued Policies (${summary.policies})`, leads: summary.won }),
+    },
+    {
+      metric: { id: 'an-stale', label: 'Stale Leads (14d+)', value: String(summary.stale.length), change: 'OPEN only', trend: summary.stale.length > 0 ? 'down' : 'neutral', context: 'Click to drill down', icon: 'meetings', accent: 'amber' },
+      onClick: () => setDrilldown({ title: `Stale Leads 14d+ (${summary.stale.length})`, leads: summary.stale }),
+    },
+    {
+      metric: { id: 'an-prem', label: 'Total Premium', value: formatInrCurrency(summary.totalPremium), change: 'WON leads', trend: summary.totalPremium > 0 ? 'up' : 'neutral', context: 'Click to drill down', icon: 'targets', accent: 'green' },
+      onClick: () => setDrilldown({ title: `Policies Contributing to Premium (${summary.policies})`, leads: summary.won }),
+    },
+    {
+      metric: { id: 'an-fu', label: 'Follow-up Completion', value: `${summary.fuRate}%`, change: `${summary.fuDone} / ${filteredFollowUps.length}`, trend: 'neutral', context: 'follow_ups table', icon: 'meetings', accent: 'blue' },
+    },
+    {
+      metric: { id: 'an-mtg', label: 'Meeting Completion', value: `${summary.mtgRate}%`, change: `${summary.mtgDone} / ${filteredMeetings.length}`, trend: 'neutral', context: 'meeting_requests table', icon: 'meetings', accent: 'amber' },
+    },
   ];
 
   const monthlyRows: AnalyticsMonthlyRow[] = useMemo(() => {
@@ -219,6 +309,14 @@ export function AdvancedAnalyticsPage() {
           </p>
         </div>
         <div className="agent-filter-group">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => exportLeadsCsv(filteredLeads, 'filtered-leads')}
+            disabled={filteredLeads.length === 0}
+          >
+            Export CSV ({filteredLeads.length})
+          </button>
           <button type="button" className="btn-secondary" onClick={() => setFilters(INITIAL_FILTERS)}>
             Reset Filters
           </button>
@@ -290,11 +388,49 @@ export function AdvancedAnalyticsPage() {
               {data.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
+          <div className="agent-form-field">
+            <label htmlFor="af-source" className="agent-form-label">Source</label>
+            <select id="af-source" className="admin-select" value={filters.source} onChange={(e) => setFilters((f) => ({ ...f, source: e.target.value }))}>
+              <option value="all">All Sources</option>
+              {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div className="agent-form-field">
+            <label htmlFor="af-area" className="agent-form-label">Area</label>
+            <select id="af-area" className="admin-select" value={filters.area} onChange={(e) => setFilters((f) => ({ ...f, area: e.target.value }))}>
+              <option value="all">All Areas</option>
+              {areaOptions.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+          <div className="agent-form-field" style={{ justifyContent: 'flex-end' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem', cursor: 'pointer', paddingBottom: '0.5rem' }}>
+              <input
+                type="checkbox"
+                checked={filters.staleOnly}
+                onChange={(e) => setFilters((f) => ({ ...f, staleOnly: e.target.checked }))}
+              />
+              Stale Leads Only (14d+)
+            </label>
+          </div>
         </div>
       </section>
 
       <div className="agent-stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(13rem, 1fr))' }}>
-        {kpiCards.map((m) => <StatCard key={m.id} metric={m} />)}
+        {kpiCards.map(({ metric, onClick }) => (
+          onClick ? (
+            <button
+              key={metric.id}
+              type="button"
+              onClick={onClick}
+              style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}
+              aria-label={`${metric.label}: ${metric.value}. Click to open matching leads.`}
+            >
+              <StatCard metric={metric} />
+            </button>
+          ) : (
+            <StatCard key={metric.id} metric={metric} />
+          )
+        ))}
       </div>
 
       <section className="panel">
@@ -384,6 +520,65 @@ export function AdvancedAnalyticsPage() {
           ) : <p className="agent-form-hint">No lost leads in the selected range.</p>}
         </section>
       </div>
+      <Modal
+        isOpen={Boolean(drilldown)}
+        title={drilldown?.title ?? 'Matching Leads'}
+        size="lg"
+        onClose={() => setDrilldown(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!drilldown || drilldown.leads.length === 0}
+              onClick={() => drilldown && exportLeadsCsv(drilldown.leads, 'drilldown')}
+            >
+              Export CSV ({drilldown?.leads.length ?? 0})
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setDrilldown(null)}>
+              Close
+            </button>
+          </>
+        }
+      >
+        {drilldown && drilldown.leads.length > 0 ? (
+          <div className="agent-table-wrap">
+            <table className="agent-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Mobile</th>
+                  <th>Source</th>
+                  <th>Area</th>
+                  <th>Stage</th>
+                  <th>Premium</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drilldown.leads.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      <strong>{l.prospectName}</strong>
+                      {isLeadStale(l.stageClassification, l.lastActivityAt) && (
+                        <span className="pill pill--lost" style={{ marginLeft: '0.35rem', fontSize: '0.68rem' }}>Stale</span>
+                      )}
+                    </td>
+                    <td>{l.mobileNumber || '—'}</td>
+                    <td>{l.leadSource}</td>
+                    <td>{l.area ?? '—'}</td>
+                    <td>{l.stageId ? (stageNameById.get(l.stageId) ?? '—') : '—'}</td>
+                    <td>{formatInrCurrency(l.premiumAmount > 0 ? l.premiumAmount : l.expectedPremium)}</td>
+                    <td>{formatIstDate(l.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="agent-form-hint">No leads match this metric under the active filters.</p>
+        )}
+      </Modal>
     </div>
   );
 }
