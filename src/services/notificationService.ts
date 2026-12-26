@@ -294,7 +294,7 @@ export const notificationService = {
     assignedBy: string;
     reason: string;
   }): Promise<Phase7Result<null>> {
-    const { lead, newAgentId, newDoId, assignedBy, reason } = params;
+    const { lead, newAgentId, newDoId } = params;
     if (!newAgentId || !newDoId) {
       return { ok: false, error: 'Select a valid target agent.' };
     }
@@ -315,27 +315,6 @@ export const notificationService = {
         };
       }
       return { ok: false, error: patchRes.error.message };
-    }
-
-    const histRes = await supabaseRestRequest<unknown>('lead_assignment_history', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: {
-        lead_id: lead.id,
-        previous_agent_id: lead.agentId,
-        new_agent_id: newAgentId,
-        previous_do_id: lead.doId,
-        new_do_id: newDoId,
-        assigned_by: assignedBy,
-        reason: reason.trim() || null,
-      },
-    });
-    if (!histRes.ok) {
-      return {
-        ok: true,
-        data: null,
-        message: `Lead reassigned, but history log returned: ${histRes.error.message}`,
-      };
     }
 
     return { ok: true, data: null, message: 'Lead reassigned and recorded in history.' };

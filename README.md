@@ -55,6 +55,7 @@ Run every migration file in `supabase/migrations/` **in exact order** (via Supab
 9. `20261226_phase2_data_integrity.sql` — `ON DELETE RESTRICT` + classification change lock on `lead_stages`, DO deactivation & active-owner checks, `stage_classification` derivation + `WON` validation/cleanup trigger, and trigger-only `lead_stage_history`
 10. `20261226_master_admin_direct_agents.sql` — Allows Master Admin to own direct agents, blocks direct `assigned_do_id` edits, routes follow-ups/history/visits/completed DO meetings to the current owner, and adds atomic `reassign_agent_owner()` RPC
 11. `20261226_phase3_features.sql` — `leads.occupation`, `leads.area`, server-controlled `leads.last_activity_at`, `lead_sources` table, `customer_visits` table, explicit `GRANT`s, activity log types, and visit support in `reassign_agent_owner()`
+12. `20261226_phase5_assignment_history_trigger.sql` — Moves `lead_assignment_history` logging into `handle_lead_assignment_events()` trigger and revokes direct client `INSERT`/`UPDATE`/`DELETE`
 
 ---
 
