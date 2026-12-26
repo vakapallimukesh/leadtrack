@@ -555,7 +555,7 @@ export function ManageDosPage({ globalSearch = '' }: ManageDosPageProps) {
               (agentCountByDo.get(editingDo.id) ?? 0) > 0 &&
               formValues.status === 'inactive' && (
                 <span className="form-field__hint" style={{ color: 'var(--red-600)' }}>
-                  Note: {agentCountByDo.get(editingDo.id)} agent(s) are currently assigned to this DO. Reassign them before setting status to inactive.
+                  Note: {agentCountByDo.get(editingDo.id)} agent(s) (active or inactive) are currently assigned to this DO. Reassign them before setting status to inactive.
                 </span>
               )}
           </div>
@@ -578,7 +578,7 @@ export function ManageDosPage({ globalSearch = '' }: ManageDosPageProps) {
         tone={statusTarget?.status === 'active' ? 'warning' : 'primary'}
         blockedReason={
           isDeactivationBlocked
-            ? `Cannot deactivate ${statusTarget?.fullName} because ${statusTargetAssignedCount} agent${statusTargetAssignedCount === 1 ? ' is' : 's are'} still assigned to them. Please open Manage Agents and reassign ${statusTargetAssignedCount === 1 ? 'this agent' : 'all assigned agents'} to another active DO first.`
+            ? `Cannot deactivate ${statusTarget?.fullName} because ${statusTargetAssignedCount} agent${statusTargetAssignedCount === 1 ? ' is' : 's are'} still assigned to them (active or inactive). Please open Manage Agents and reassign ${statusTargetAssignedCount === 1 ? 'this agent' : 'all assigned agents'} to another active owner first.`
             : null
         }
         isSubmitting={isStatusSubmitting}

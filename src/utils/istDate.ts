@@ -167,6 +167,34 @@ export function getRecentIstMonthOptions(count = 12): readonly { value: string; 
 }
 
 /**
+ * Returns the IST date key ("YYYY-MM-DD") for any ISO timestamp.
+ */
+export function getIstDateKeyFromIso(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '';
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const parts = formatter.formatToParts(new Date(parsed));
+  const y = parts.find((p) => p.type === 'year')?.value ?? '';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '';
+  return y && m && d ? `${y}-${m}-${d}` : '';
+}
+
+/**
+ * Returns the IST month key ("YYYY-MM") for any ISO timestamp.
+ */
+export function getIstMonthKeyFromIso(iso: string | null | undefined): string {
+  const dateKey = getIstDateKeyFromIso(iso);
+  return dateKey ? dateKey.slice(0, 7) : '';
+}
+
+/**
  * Returns the current date key in IST as "YYYY-MM-DD".
  */
 export function getCurrentIstDateKey(): string {

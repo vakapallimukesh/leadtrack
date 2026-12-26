@@ -8,7 +8,12 @@ import type {
 } from '../types/phase7';
 import type { StatMetric } from '../types/common';
 import { notificationService } from '../services/notificationService';
-import { formatInrCurrency, formatIstMonthLabel } from '../utils/istDate';
+import {
+  formatInrCurrency,
+  formatIstMonthLabel,
+  getIstDateKeyFromIso,
+  getIstMonthKeyFromIso,
+} from '../utils/istDate';
 import { AlertCircleIcon, RefreshIcon } from '../components/Icons';
 import { StatCard } from '../components/StatCard';
 import './AdminShared.css';
@@ -61,17 +66,20 @@ export function AdvancedAnalyticsPage() {
 
   const yearOptions = useMemo(() => {
     const years = new Set<string>();
-    for (const l of data.leads) years.add(l.createdAt.slice(0, 4));
+    for (const l of data.leads) {
+      const m = getIstMonthKeyFromIso(l.createdAt);
+      if (m) years.add(m.slice(0, 4));
+    }
     return [...years].sort().reverse();
   }, [data.leads]);
 
   const filteredLeads = useMemo(() => {
     return data.leads.filter((l) => {
-      const dateStr = l.createdAt.slice(0, 10);
+      const dateStr = getIstDateKeyFromIso(l.createdAt);
       if (filters.dateFrom && dateStr < filters.dateFrom) return false;
       if (filters.dateTo && dateStr > filters.dateTo) return false;
-      if (filters.year !== 'all' && l.createdAt.slice(0, 4) !== filters.year) return false;
-      if (filters.month !== 'all' && l.createdAt.slice(5, 7) !== filters.month) return false;
+      if (filters.year !== 'all' && dateStr.slice(0, 4) !== filters.year) return false;
+      if (filters.month !== 'all' && dateStr.slice(5, 7) !== filters.month) return false;
       if (filters.agentId !== 'all' && l.agentId !== filters.agentId) return false;
       if (filters.doId !== 'all' && l.doId !== filters.doId) return false;
       if (filters.productId !== 'all' && l.productId !== filters.productId) return false;
@@ -96,7 +104,7 @@ export function AdvancedAnalyticsPage() {
       data.meetings.filter((m) => {
         if (filters.agentId !== 'all' && m.agentId !== filters.agentId) return false;
         if (filters.doId !== 'all' && m.doId !== filters.doId) return false;
-        const d = m.requestedAt.slice(0, 10);
+        const d = getIstDateKeyFromIso(m.requestedAt);
         if (filters.dateFrom && d < filters.dateFrom) return false;
         if (filters.dateTo && d > filters.dateTo) return false;
         return true;
@@ -127,7 +135,8 @@ export function AdvancedAnalyticsPage() {
   const monthlyRows: AnalyticsMonthlyRow[] = useMemo(() => {
     const map = new Map<string, { leads: number; policies: number; premium: number }>();
     for (const l of filteredLeads) {
-      const key = l.createdAt.slice(0, 7);
+      const key = getIstMonthKeyFromIso(l.createdAt);
+      if (!key) continue;
       const cur = map.get(key) ?? { leads: 0, policies: 0, premium: 0 };
       cur.leads += 1;
       if (l.stageClassification === 'WON') {

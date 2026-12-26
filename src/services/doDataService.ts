@@ -315,7 +315,7 @@ export class SupabaseDoDataService implements DoDataService {
         `monthly_targets?do_id=eq.${encodedDoId}&target_month=eq.${dbMonth}`
       ),
       supabaseRestRequest<DbMeetingRow[]>(
-        `meeting_requests?do_id=eq.${encodedDoId}&requested_to_role=eq.development_officer&order=requested_at.desc`
+        'meeting_requests?requested_to_role=eq.development_officer&order=requested_at.desc'
       ),
     ]);
 

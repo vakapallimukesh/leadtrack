@@ -1,11 +1,13 @@
 // Supabase Edge Function: create-agent
 // Deploy: npx supabase functions deploy create-agent
 // STRICT AUTHORIZATION:
-// - ONLY an active Development Officer can create Agents.
-// - Master Admin and Agents are rejected (403).
-// - assigned_do_id is ALWAYS derived from the authenticated caller's DB profile.
-// - Any assignedDoId passed by the client is ignored.
-// - Creates an Agent with a DO-provided temporary password and sets must_change_password = true.
+// - Active Master Admin OR active Development Officer can create Agents.
+// - Agents and inactive accounts are rejected (403).
+// - When caller is a Development Officer: assigned_do_id is ALWAYS forced to callerProfile.id
+//   (any assignedDoId passed by the client is ignored).
+// - When caller is Master Admin: assignedDoId may be an active Development Officer or the
+//   Master Admin's own id (defaults to callerProfile.id if omitted).
+// - Creates an Agent with a temporary password and sets must_change_password = true.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -57,19 +59,17 @@ Deno.serve(async (req) => {
 
     if (callerProfileError || !callerProfile || callerProfile.status !== 'active') {
       return jsonResponse(
-        { error: 'Forbidden: An active Development Officer account is required to create agents.' },
+        { error: 'Forbidden: An active Development Officer or Master Admin account is required to create agents.' },
         403
       );
     }
 
-    if (callerProfile.role !== 'development_officer') {
+    if (
+      callerProfile.role !== 'development_officer' &&
+      callerProfile.role !== 'master_admin'
+    ) {
       return jsonResponse(
-        {
-          error:
-            callerProfile.role === 'master_admin'
-              ? 'Forbidden: Master Admin cannot create Agents directly. Only Development Officers can create Agents.'
-              : 'Forbidden: Only an active Development Officer can create Agents.',
-        },
+        { error: 'Forbidden: Only an active Master Admin or Development Officer can create Agents.' },
         403
       );
     }
@@ -82,8 +82,31 @@ Deno.serve(async (req) => {
     const temporaryPassword = String(body.temporaryPassword ?? '');
     const status = body.status === 'inactive' ? 'inactive' : 'active';
 
-    // NEVER trust a DO ID from the frontend — always bind the new Agent to the authenticated DO.
-    const assignedDoId = callerProfile.id;
+    // DO callers are ALWAYS forced to their own id.
+    // Master Admin may specify an active DO or own the agent directly (defaults to self).
+    let assignedDoId = callerProfile.id;
+    if (callerProfile.role === 'master_admin') {
+      const requestedOwnerId = String(body.assignedDoId ?? '').trim();
+      if (requestedOwnerId) {
+        const { data: ownerProfile } = await adminClient
+          .from('profiles')
+          .select('id, role, status')
+          .eq('id', requestedOwnerId)
+          .maybeSingle();
+
+        if (
+          !ownerProfile ||
+          ownerProfile.status !== 'active' ||
+          (ownerProfile.role !== 'development_officer' && ownerProfile.role !== 'master_admin')
+        ) {
+          return jsonResponse(
+            { error: 'Selected owner must be an active Development Officer or Master Admin.' },
+            400
+          );
+        }
+        assignedDoId = ownerProfile.id;
+      }
+    }
 
     if (!fullName || !email || !mobileNumber) {
       return jsonResponse({ error: 'Full Name, Email Address, and Mobile Number are required.' }, 400);

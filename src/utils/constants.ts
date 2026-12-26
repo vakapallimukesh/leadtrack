@@ -73,7 +73,7 @@ export const MASTER_ADMIN_NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'admin-agents',
     label: 'Manage Agents',
-    description: 'View all agents and their Development Officer assignments (read-only)',
+    description: 'Create agents and move them between DOs or Master Admin',
     icon: 'user-check',
     group: 'main',
   },

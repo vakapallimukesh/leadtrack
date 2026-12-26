@@ -301,7 +301,15 @@ export const notificationService = {
         body: { agent_id: newAgentId, do_id: newDoId },
       }
     );
-    if (!patchRes.ok) return { ok: false, error: patchRes.error.message };
+    if (!patchRes.ok) {
+      if (patchRes.error.code === '23505') {
+        return {
+          ok: false,
+          error: "Target DO's team already has a lead with this mobile number.",
+        };
+      }
+      return { ok: false, error: patchRes.error.message };
+    }
 
     const histRes = await supabaseRestRequest<unknown>('lead_assignment_history', {
       method: 'POST',

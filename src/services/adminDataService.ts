@@ -12,6 +12,8 @@ import type {
   LeadStageInput,
   Product,
   ProductInput,
+  ReassignAgentOwnerResult,
+  ReassignOwnerConflict,
   SampleLead,
   ServiceResult,
 } from '../types/admin';
@@ -378,6 +380,88 @@ class SupabaseAdminDataService implements AdminDataService {
     };
   }
 
+  async createAgent(
+    input: AgentInput
+  ): Promise<ServiceResult<AdminStoreSnapshot>> {
+    const err = validatePerson(input.fullName, input.email, input.mobileNumber);
+    if (err) return { ok: false, error: err };
+
+    const temporaryPassword = input.temporaryPassword ?? '';
+    if (temporaryPassword.length < 8) {
+      return { ok: false, error: 'Temporary password must be at least 8 characters.' };
+    }
+
+    const res = await supabaseInvokeFunction<{ profile?: DbProfileRow }>(
+      'create-agent',
+      {
+        fullName: input.fullName.trim(),
+        email: normalizeEmail(input.email),
+        mobileNumber: input.mobileNumber.trim(),
+        employeeId: input.employeeId?.trim() || undefined,
+        temporaryPassword,
+        assignedDoId: input.assignedDoId || undefined,
+        status: input.status,
+      }
+    );
+
+    if (!res.ok) {
+      return { ok: false, error: res.error.message };
+    }
+
+    return {
+      ok: true,
+      data: await this.loadSnapshot(),
+      message: `${input.fullName.trim()} created. They must change their temporary password at first login.`,
+    };
+  }
+
+  async reassignAgentOwner(
+    agentId: string,
+    newOwnerId: string,
+    reason?: string
+  ): Promise<ReassignAgentOwnerResult> {
+    const res = await supabaseRestRequest<{
+      ok?: boolean;
+      changed?: boolean;
+      error?: string;
+      message?: string;
+      conflicts?: ReassignOwnerConflict[];
+      leads_moved?: number;
+      follow_ups_moved?: number;
+      open_meetings_moved?: number;
+      targets_moved?: number;
+    }>('rpc/reassign_agent_owner', {
+      method: 'POST',
+      body: {
+        p_agent_id: agentId,
+        p_new_owner_id: newOwnerId,
+        p_reason: reason?.trim() || null,
+      },
+    });
+
+    if (!res.ok) {
+      return { ok: false, error: res.error.message };
+    }
+
+    if (!res.data?.ok) {
+      return {
+        ok: false,
+        error: res.data?.error ?? 'Could not move agent to the selected owner.',
+        conflicts: res.data?.conflicts ?? [],
+      };
+    }
+
+    const movedSummary = res.data.changed
+      ? `Moved ${res.data.leads_moved ?? 0} lead(s), ${res.data.follow_ups_moved ?? 0} pending follow-up(s), ${res.data.open_meetings_moved ?? 0} open meeting(s), and ${res.data.targets_moved ?? 0} target(s).`
+      : (res.data.message ?? 'Agent already belongs to this owner.');
+
+    return {
+      ok: true,
+      data: await this.loadSnapshot(),
+      message: movedSummary,
+    };
+  }
+
   async updateAgent(
     id: string,
     input: AgentInput
@@ -385,6 +469,7 @@ class SupabaseAdminDataService implements AdminDataService {
     const err = validatePerson(input.fullName, input.email, input.mobileNumber);
     if (err) return { ok: false, error: err };
 
+    // assigned_do_id is intentionally omitted — DB blocks direct updates; use reassignAgentOwner().
     const res = await supabaseRestRequest<DbProfileRow[]>(
       `profiles?id=eq.${encodeURIComponent(id)}&role=eq.agent`,
       {
@@ -394,7 +479,6 @@ class SupabaseAdminDataService implements AdminDataService {
           full_name: input.fullName.trim(),
           email: normalizeEmail(input.email),
           mobile_number: input.mobileNumber.trim(),
-          assigned_do_id: input.assignedDoId || null,
           status: input.status,
         },
       }
@@ -626,7 +710,15 @@ class SupabaseAdminDataService implements AdminDataService {
       `lead_stages?id=eq.${encodeURIComponent(id)}`,
       { method: 'DELETE' }
     );
-    if (!res.ok) return { ok: false, error: res.error.message };
+    if (!res.ok) {
+      if (res.error.code === '23503') {
+        return {
+          ok: false,
+          error: 'Cannot delete this stage because it is in use by leads or stage history. Deactivate it instead.',
+        };
+      }
+      return { ok: false, error: res.error.message };
+    }
     return {
       ok: true,
       data: await this.loadSnapshot(),

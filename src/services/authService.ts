@@ -251,10 +251,7 @@ export const supabaseAuthService: AuthService = {
       if (!tokenRes.ok || !tokenData?.access_token || !tokenData.user?.id) {
         return {
           ok: false,
-          error:
-            tokenData?.error_description ??
-            tokenData?.msg ??
-            'Invalid email or password.',
+          error: 'Invalid email or password.',
         };
       }
 

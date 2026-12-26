@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { LEAD_SOURCES, type AgentLead, type LeadSource } from '../types/agent';
+import { LEAD_SOURCES, type LeadSource } from '../types/agent';
 import type { NavSectionId } from '../types/common';
 import { useAdminData } from '../hooks/useAdminData';
 import { useAgentData } from '../hooks/useAgentData';
@@ -35,8 +35,7 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
   const [notes, setNotes] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [duplicates, setDuplicates] = useState<readonly AgentLead[]>([]);
-  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [duplicateBlocked, setDuplicateBlocked] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -55,8 +54,7 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
 
   const handleMobileBlur = () => {
     const matches = findDuplicateLeadsByMobile(mobileNumber);
-    setDuplicates(matches);
-    setAllowDuplicate(false);
+    setDuplicateBlocked(matches.length > 0);
   };
 
   const validate = (): boolean => {
@@ -83,8 +81,12 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
     if (!validate()) return;
 
     const dupes = findDuplicateLeadsByMobile(mobileNumber);
-    if (dupes.length > 0 && !allowDuplicate) {
-      setDuplicates(dupes);
+    if (dupes.length > 0) {
+      setDuplicateBlocked(true);
+      setErrors((prev) => ({
+        ...prev,
+        mobileNumber: "A lead with this mobile number already exists in your DO's team.",
+      }));
       return;
     }
 
@@ -174,34 +176,22 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
               className="admin-input"
               placeholder="e.g. +91 9876543210"
               value={mobileNumber}
-              onChange={(e) => setMobileNumber(e.target.value)}
+              onChange={(e) => {
+                setMobileNumber(e.target.value);
+                if (duplicateBlocked) setDuplicateBlocked(false);
+              }}
               onBlur={handleMobileBlur}
             />
             {errors.mobileNumber && <span className="agent-form-error">{errors.mobileNumber}</span>}
           </div>
 
-          {duplicates.length > 0 && (
+          {duplicateBlocked && (
             <div className="agent-duplicate-box agent-form-field--full" role="alert">
-              <strong>Possible duplicate mobile number detected</strong>
+              <strong>Duplicate mobile number blocked</strong>
               <p>
-                You already have {duplicates.length} customer lead
-                {duplicates.length === 1 ? '' : 's'} with this mobile number:
+                A lead with this mobile number already exists in your DO&apos;s team.
+                Please enter a different mobile number.
               </p>
-              <ul className="agent-duplicate-list">
-                {duplicates.map((d) => (
-                  <li key={d.id}>
-                    {d.prospectName} ({d.mobileNumber}) — Source: {d.leadSource}
-                  </li>
-                ))}
-              </ul>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={allowDuplicate}
-                  onChange={(e) => setAllowDuplicate(e.target.checked)}
-                />
-                <span>I reviewed the existing record(s) and still want to create a new lead</span>
-              </label>
             </div>
           )}
 
@@ -389,7 +379,7 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting || (duplicates.length > 0 && !allowDuplicate)}
+              disabled={isSubmitting || duplicateBlocked}
             >
               {isSubmitting ? 'Saving Lead...' : 'Create Customer Lead'}
             </button>

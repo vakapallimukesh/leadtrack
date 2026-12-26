@@ -14,6 +14,7 @@ import type {
   EntityStatus,
   LeadStageInput,
   ProductInput,
+  ReassignAgentOwnerResult,
   ServiceResult,
 } from '../types/admin';
 import { adminDataService } from '../services/adminDataService';
@@ -37,7 +38,13 @@ export interface AdminDataContextValue {
   readonly createDo: (input: DevelopmentOfficerInput) => Promise<ServiceResult<AdminStoreSnapshot>>;
   readonly updateDo: (id: string, input: DevelopmentOfficerInput) => Promise<ServiceResult<AdminStoreSnapshot>>;
   readonly setDoStatus: (id: string, status: EntityStatus) => Promise<ServiceResult<AdminStoreSnapshot>>;
+  readonly createAgent: (input: AgentInput) => Promise<ServiceResult<AdminStoreSnapshot>>;
   readonly updateAgent: (id: string, input: AgentInput) => Promise<ServiceResult<AdminStoreSnapshot>>;
+  readonly reassignAgentOwner: (
+    agentId: string,
+    newOwnerId: string,
+    reason?: string
+  ) => Promise<ReassignAgentOwnerResult>;
   readonly setAgentStatus: (id: string, status: EntityStatus) => Promise<ServiceResult<AdminStoreSnapshot>>;
   readonly resendInvitation: (userId: string) => Promise<ServiceResult<AdminStoreSnapshot>>;
   readonly resetUserPassword: (
@@ -147,8 +154,20 @@ export function AdminDataProvider({
           await service.setDoStatus(id, status),
           status === 'active' ? 'Development Officer Activated' : 'Development Officer Deactivated'
         ),
+      createAgent: async (input) =>
+        applyResult(await service.createAgent(input), 'Agent Added'),
       updateAgent: async (id, input) =>
         applyResult(await service.updateAgent(id, input), 'Agent Updated'),
+      reassignAgentOwner: async (agentId, newOwnerId, reason) => {
+        const res = await service.reassignAgentOwner(agentId, newOwnerId, reason);
+        if (res.ok) {
+          setSnapshot(res.data);
+          notify('success', 'Agent Owner Reassigned', res.message);
+        } else {
+          notify('error', 'Reassignment blocked', res.error);
+        }
+        return res;
+      },
       setAgentStatus: async (id, status) =>
         applyResult(
           await service.setAgentStatus(id, status),

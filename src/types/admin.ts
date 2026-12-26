@@ -130,12 +130,36 @@ export type ServiceResult<T> =
 /**
  * Contract for Master Admin data persistence (backed by Supabase).
  */
+export interface ReassignOwnerConflict {
+  readonly lead_id: string;
+  readonly prospect_name: string;
+  readonly normalized_mobile: string;
+}
+
+export type ReassignAgentOwnerResult =
+  | {
+      readonly ok: true;
+      readonly data: AdminStoreSnapshot;
+      readonly message: string;
+    }
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly conflicts?: readonly ReassignOwnerConflict[];
+    };
+
 export interface AdminDataService {
   loadSnapshot(): Promise<AdminStoreSnapshot>;
   createDo(input: DevelopmentOfficerInput): Promise<ServiceResult<AdminStoreSnapshot>>;
   updateDo(id: string, input: DevelopmentOfficerInput): Promise<ServiceResult<AdminStoreSnapshot>>;
   setDoStatus(id: string, status: EntityStatus): Promise<ServiceResult<AdminStoreSnapshot>>;
+  createAgent(input: AgentInput): Promise<ServiceResult<AdminStoreSnapshot>>;
   updateAgent(id: string, input: AgentInput): Promise<ServiceResult<AdminStoreSnapshot>>;
+  reassignAgentOwner(
+    agentId: string,
+    newOwnerId: string,
+    reason?: string
+  ): Promise<ReassignAgentOwnerResult>;
   setAgentStatus(id: string, status: EntityStatus): Promise<ServiceResult<AdminStoreSnapshot>>;
   resendInvitation(userId: string): Promise<ServiceResult<AdminStoreSnapshot>>;
   resetUserPassword(userId: string, temporaryPassword: string): Promise<ServiceResult<AdminStoreSnapshot>>;

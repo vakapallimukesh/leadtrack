@@ -31,9 +31,16 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Optional bearer guard when invoked from an external cron scheduler
+    // Fail-closed: reject all requests when CRON_SECRET is not configured
+    if (!cronSecret) {
+      return new Response(
+        JSON.stringify({ error: 'Server CRON_SECRET is not configured.' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const authHeader = req.headers.get('Authorization') ?? '';
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}` && authHeader !== `Bearer ${serviceRoleKey}`) {
+    if (authHeader !== `Bearer ${cronSecret}` && authHeader !== `Bearer ${serviceRoleKey}`) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized scheduler invocation.' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

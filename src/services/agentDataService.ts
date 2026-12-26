@@ -732,7 +732,7 @@ export const agentDataService: AgentDataService = {
         stage_id: input.stageId,
         stage_classification: stageClassification,
         expected_premium: input.expectedPremium,
-        premium_amount: stageClassification === 'WON' ? input.expectedPremium : 0,
+        premium_amount: 0,
         date_of_birth: input.dateOfBirth?.trim() || null,
         notes: input.notes?.trim() || null,
         agent_id: agentId,
@@ -740,39 +740,30 @@ export const agentDataService: AgentDataService = {
       },
     });
 
-    if (!res.ok) return { ok: false, error: res.error.message };
+    if (!res.ok) {
+      if (res.error.code === '23505') {
+        return {
+          ok: false,
+          error: "A lead with this mobile number already exists in your DO's team.",
+        };
+      }
+      return { ok: false, error: res.error.message };
+    }
     const createdRow = res.data[0];
     if (!createdRow) return { ok: false, error: 'Lead was not returned by Supabase.' };
 
     const lead = mapLead(createdRow);
 
-    // Best-effort audit logs (non-blocking if Phase 6 optional tables missing)
-    await Promise.all([
-      supabaseRestRequest<unknown>('lead_stage_history', {
-        method: 'POST',
-        prefer: 'return=minimal',
-        body: {
-          lead_id: lead.id,
-          agent_id: agentId,
-          do_id: doId,
-          previous_stage_id: null,
-          previous_stage_name: null,
-          new_stage_id: lead.stageId,
-          new_stage_name: stage?.name ?? 'New',
-          changed_by: agentId,
-          notes: 'Initial lead stage on creation',
-        },
-      }),
-      logActivitySafe({
-        leadId: lead.id,
-        agentId,
-        doId,
-        actorId: agentId,
-        activityType: 'customer_created',
-        title: `Customer lead created: ${lead.prospectName}`,
-        notes: `Stage: ${stage?.name ?? 'New'} · Source: ${lead.leadSource}`,
-      }),
-    ]);
+    // lead_stage_history is inserted strictly by DB trigger (trg_leads_stage_history_insert).
+    await logActivitySafe({
+      leadId: lead.id,
+      agentId,
+      doId,
+      actorId: agentId,
+      activityType: 'customer_created',
+      title: `Customer lead created: ${lead.prospectName}`,
+      notes: `Stage: ${stage?.name ?? 'New'} · Source: ${lead.leadSource}`,
+    });
 
     return { ok: true, data: lead, message: 'Customer lead created successfully.' };
   },
@@ -821,7 +812,15 @@ export const agentDataService: AgentDataService = {
       }
     );
 
-    if (!res.ok) return { ok: false, error: res.error.message };
+    if (!res.ok) {
+      if (res.error.code === '23505') {
+        return {
+          ok: false,
+          error: "A lead with this mobile number already exists in your DO's team.",
+        };
+      }
+      return { ok: false, error: res.error.message };
+    }
     const updatedRow = res.data[0];
     if (!updatedRow) return { ok: false, error: 'Lead not found or update blocked by RLS.' };
 
@@ -889,6 +888,13 @@ export const agentDataService: AgentDataService = {
       patchBody.lost_reason_notes = input.lostReasonNotes?.trim() || null;
     }
 
+    // Clear actual policy fields when leaving WON (expected_premium is never cleared)
+    if (lead.stageClassification === 'WON' && !isWon) {
+      patchBody.policy_number = null;
+      patchBody.premium_amount = 0;
+      patchBody.policy_issued_at = null;
+    }
+
     if (isProposal && !lead.proposalSubmittedAt) {
       patchBody.proposal_submitted_at = new Date().toISOString();
     }
@@ -930,34 +936,16 @@ export const agentDataService: AgentDataService = {
         ? `Lead marked Lost (${input.lostReason}): ${updatedLead.prospectName}`
         : `Stage changed: ${prevStage?.name ?? 'Unknown'} → ${newStage.name}`;
 
-    await Promise.all([
-      supabaseRestRequest<unknown>('lead_stage_history', {
-        method: 'POST',
-        prefer: 'return=minimal',
-        body: {
-          lead_id: lead.id,
-          agent_id: agentId,
-          do_id: doId,
-          previous_stage_id: lead.stageId,
-          previous_stage_name: prevStage?.name ?? null,
-          new_stage_id: newStage.id,
-          new_stage_name: newStage.name,
-          changed_by: agentId,
-          notes:
-            input.notes?.trim() ||
-            (isLost ? input.lostReasonNotes?.trim() || input.lostReason || null : null),
-        },
-      }),
-      logActivitySafe({
-        leadId: lead.id,
-        agentId,
-        doId,
-        actorId: agentId,
-        activityType,
-        title: activityTitle,
-        notes: input.notes?.trim() || (isLost ? input.lostReasonNotes?.trim() || null : null),
-      }),
-    ]);
+    // lead_stage_history is inserted strictly by DB trigger (trg_leads_stage_history_update).
+    await logActivitySafe({
+      leadId: lead.id,
+      agentId,
+      doId,
+      actorId: agentId,
+      activityType,
+      title: activityTitle,
+      notes: input.notes?.trim() || (isLost ? input.lostReasonNotes?.trim() || null : null),
+    });
 
     return { ok: true, data: updatedLead, message: `Lead moved to ${newStage.name}.` };
   },

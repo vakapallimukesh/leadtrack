@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
@@ -120,6 +121,7 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
     createInitialSnapshot(getCurrentIstMonthKey())
   );
   const [isLoading, setIsLoading] = useState(false);
+  const requestSeqRef = useRef(0);
 
   const isAgent = isAuthenticated && user?.role === 'agent';
   const agentId = isAgent && user ? user.id : null;
@@ -127,17 +129,27 @@ export function AgentDataProvider({ children }: { readonly children: ReactNode }
 
   const refresh = useCallback(async () => {
     if (!agentId) return;
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
     setIsLoading(true);
     try {
       const next = await agentDataService.loadSnapshot(agentId, monthKey);
+      if (requestSeqRef.current !== seq) return;
       setSnapshot(next);
     } finally {
-      setIsLoading(false);
+      if (requestSeqRef.current === seq) {
+        setIsLoading(false);
+      }
     }
   }, [agentId, monthKey]);
 
   useEffect(() => {
-    if (!agentId) return;
+    if (!agentId) {
+      requestSeqRef.current += 1;
+      setSnapshot(createInitialSnapshot(monthKey));
+      setIsLoading(false);
+      return;
+    }
     void refresh();
   }, [agentId, monthKey, refresh]);
 
