@@ -205,8 +205,8 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
         'success',
         'Customer added',
         nextFollowUpDate
-          ? 'Lead saved and initial follow-up scheduled in Supabase.'
-          : (res.message ?? 'Lead saved to Supabase.')
+          ? 'Lead saved and initial follow-up scheduled.'
+          : (res.message ?? 'Lead saved.')
       );
       onNavigate('agent-leads');
     } finally {
@@ -220,7 +220,7 @@ export function AgentAddLeadPage({ onNavigate }: AgentAddLeadPageProps) {
         <div className="admin-banner__copy">
           <h2 className="admin-banner__title">Add New Customer Lead</h2>
           <p className="admin-banner__desc">
-            Create a customer lead directly under your agent profile in Supabase.
+            Create a customer lead directly under your agent profile.
             Possible duplicate mobile numbers are flagged before saving.
           </p>
         </div>

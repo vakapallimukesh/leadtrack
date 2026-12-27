@@ -157,7 +157,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · RLS Protected</span>
+            <span className="admin-dev-tag">My Team</span>
           </div>
           <h2 className="admin-banner__title">My Assigned Agents</h2>
           <p className="admin-banner__desc">
@@ -186,7 +186,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
           <AlertCircleIcon size={20} />
           <div className="do-config-alert__copy">
             <p className="do-config-alert__title">
-              {snapshot.isConfigured ? 'Database error' : 'Supabase not configured'}
+              {snapshot.isConfigured ? 'Database error' : 'Connection required'}
             </p>
             <p>{snapshot.error}</p>
           </div>
@@ -228,7 +228,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
         {isLoading ? (
           <div className="admin-loading" role="status" aria-live="polite">
             <span className="admin-spinner" aria-hidden="true" />
-            <span>Loading assigned agents from Supabase...</span>
+            <span>Loading assigned agents...</span>
           </div>
         ) : filteredAgents.length > 0 ? (
           <>
@@ -319,7 +319,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
               <span>
                 Showing {filteredAgents.length} of {snapshot.agents.length} assigned agents
               </span>
-              <span>Access enforced by Supabase Row Level Security</span>
+              <span>Access restricted to your assigned team</span>
             </div>
           </>
         ) : (
@@ -331,7 +331,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
             <p className="empty-state__desc">
               {snapshot.isConfigured
                 ? 'No agents are currently assigned to your account or match your filters.'
-                : 'Connect Supabase to load and manage your assigned agents.'}
+                : 'Connect the database to load and manage your assigned agents.'}
             </p>
           </div>
         )}
@@ -342,7 +342,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
         title={editingAgent ? 'Edit Agent' : 'Add New Agent'}
         subtitle={
           editingAgent
-            ? 'Updates are persisted in Supabase. Agents remain assigned to your DO account.'
+            ? 'Updates are saved immediately. Agents remain assigned to your DO account.'
             : `Automatically assigned to ${user?.name ?? 'your DO account'}. Agent must change the temporary password on first login.`
         }
         onClose={() => !isSubmitting && setIsFormOpen(false)}
@@ -405,7 +405,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
               />
               {editingAgent && (
                 <span id="do-ag-email-hint" className="form-field__hint">
-                  Sign-in email is managed via Supabase Auth and cannot be changed here.
+                  Sign-in email cannot be changed here.
                 </span>
               )}
             </div>
@@ -520,7 +520,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
       <Modal
         isOpen={Boolean(viewingAgent)}
         title="Agent Profile Details"
-        subtitle="Record fetched from Supabase"
+        subtitle="Agent profile details"
         onClose={() => setViewingAgent(null)}
         footer={
           <button type="button" className="btn-secondary" onClick={() => setViewingAgent(null)}>
@@ -563,7 +563,7 @@ export function DoAgentsPage({ globalSearch = '' }: DoAgentsPageProps) {
         title={statusTarget?.status === 'active' ? 'Deactivate Agent' : 'Activate Agent'}
         message={
           statusTarget?.status === 'active'
-            ? `Deactivate ${statusTarget.fullName}? Their records will remain preserved in Supabase.`
+            ? `Deactivate ${statusTarget.fullName}? Their records will remain preserved.`
             : `Reactivate ${statusTarget?.fullName ?? ''}?`
         }
         confirmLabel={statusTarget?.status === 'active' ? 'Deactivate' : 'Activate'}

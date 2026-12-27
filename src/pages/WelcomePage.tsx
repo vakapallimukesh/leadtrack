@@ -47,7 +47,7 @@ export function WelcomePage() {
             Prepared for upcoming phases
           </h2>
           <p className="roadmap__description">
-            Phase 1 sets up the core architecture and styling theme. Application
+            LeadTrack provides the core architecture and workspace. Application
             workflows will be implemented step by step in subsequent phases.
           </p>
         </div>

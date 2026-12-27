@@ -260,9 +260,6 @@ export function AdminDashboardPage({
         <div className="welcome-banner__copy">
           <div className="welcome-banner__badges">
             <StatusBadge label="Master Admin" tone="primary" showIndicator />
-            <span className="welcome-banner__phase">
-              Live Supabase · RLS Protected
-            </span>
           </div>
 
           <h2 id="welcome-banner-heading" className="welcome-banner__title">
@@ -272,7 +269,7 @@ export function AdminDashboardPage({
           <p className="welcome-banner__message">
             Manage Development Officers, Agents, Products, Lead Sources, Lead
             Pipeline Stages, Direct Team Targets, and Meeting Requests from a
-            single Supabase-backed workspace.
+            single workspace.
           </p>
         </div>
 
@@ -331,7 +328,7 @@ export function AdminDashboardPage({
             Key Organization Metrics
           </h2>
           <p className="section-head__note">
-            Live from Supabase · Click any card to open matching records
+            Click any card to open matching records
           </p>
         </div>
 

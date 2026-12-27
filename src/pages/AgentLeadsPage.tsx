@@ -221,7 +221,7 @@ export function AgentLeadsPage({ globalSearch, onNavigate }: AgentLeadsPageProps
           <h2 className="admin-banner__title">My Customer Leads</h2>
           <p className="admin-banner__desc">
             Search, filter, sort, edit, and track the full lifecycle of your assigned
-            customer leads stored in Supabase.
+            customer leads.
           </p>
         </div>
         <div className="agent-filter-group">

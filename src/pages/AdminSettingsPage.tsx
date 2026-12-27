@@ -32,11 +32,11 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase Workspace Settings</span>
+            <span className="admin-dev-tag">Workspace Settings</span>
           </div>
           <h2 className="admin-banner__title">Workspace Settings</h2>
           <p className="admin-banner__desc">
-            Review your authenticated Supabase session, database record counts,
+            Review your authenticated session, record counts,
             and security status. All legacy local browser data has been removed.
           </p>
         </div>
@@ -47,7 +47,7 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
           <div>
             <h3 className="settings-card__title">Signed-in Profile</h3>
             <p className="settings-card__desc">
-              Authenticated via Supabase Auth and verified against{' '}
+              Authenticated and verified against{' '}
               <code>public.profiles</code>.
             </p>
           </div>
@@ -68,8 +68,8 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
               <span className="settings-info-row__key">Storage Mode</span>
               <span className="settings-info-row__val">
                 {supabaseConfig.isConfigured
-                  ? 'Supabase PostgreSQL (RLS)'
-                  : 'Supabase Not Configured'}
+                  ? 'Cloud Database (Protected)'
+                  : 'Database Not Configured'}
               </span>
             </div>
           </div>
@@ -87,9 +87,9 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
 
         <article className="settings-card">
           <div>
-            <h3 className="settings-card__title">Supabase Database Counts</h3>
+            <h3 className="settings-card__title">Database Record Counts</h3>
             <p className="settings-card__desc">
-              Live record counts loaded from Supabase tables (<code>profiles</code>,{' '}
+              Live record counts loaded from (<code>profiles</code>,{' '}
               <code>products</code>, <code>lead_stages</code>, and{' '}
               <code>leads</code>).
             </p>
@@ -144,8 +144,8 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
         </div>
         <p className="settings-card__desc">
           Authentication, role checks, and data isolation are enforced by
-          Supabase Auth and PostgreSQL Row Level Security (RLS). Never place the
-          Supabase <code>service_role</code> key in any <code>VITE_*</code>{' '}
+          role-based authentication and Row Level Security. Never place any
+          private <code>service_role</code> key in any <code>VITE_*</code>{' '}
           environment variable.
         </p>
       </article>
@@ -153,7 +153,7 @@ export function AdminSettingsPage({ user, onNavigate }: AdminSettingsPageProps) 
       <ConfirmDialog
         isOpen={confirmResetOpen}
         title="Clear Legacy Cache & Reload"
-        message="This will remove any leftover leadtrack_* keys from browser storage and reload live data from Supabase. Your Supabase database records will not be deleted."
+        message="This will remove any leftover leadtrack_* keys from browser storage and reload live data. Your database records will not be deleted."
         confirmLabel="Clear & Reload"
         tone="warning"
         isSubmitting={isResetting}

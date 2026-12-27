@@ -39,7 +39,7 @@ export function AgentPipelinePage() {
         <div className="admin-banner__copy">
           <h2 className="admin-banner__title">Lead Pipeline</h2>
           <p className="admin-banner__desc">
-            Move leads across your Phase 4 configured stages. Moving to Policy Issued
+            Move leads across your configured stages. Moving to Policy Issued
             requires policy details; moving to Lost requires a reason and retains the
             record.
           </p>

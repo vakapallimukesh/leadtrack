@@ -300,7 +300,7 @@ export function SetupPasswordPage({
             <h1 className="auth-hero-title">Set up your secure LeadTrack password.</h1>
             <p className="auth-hero-desc">
               Create your own password to activate your account. Passwords are encrypted
-              by Supabase Auth and never stored in the application database.
+              securely and never stored in the application database.
             </p>
           </div>
           <div className="auth-brand-panel__roles">

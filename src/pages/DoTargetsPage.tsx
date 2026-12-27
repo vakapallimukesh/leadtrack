@@ -124,7 +124,7 @@ export function DoTargetsPage() {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">IST Monthly Reporting · Supabase</span>
+            <span className="admin-dev-tag">IST Monthly Reporting</span>
           </div>
           <h2 className="admin-banner__title">Monthly Target Management</h2>
           <p className="admin-banner__desc">
@@ -168,7 +168,7 @@ export function DoTargetsPage() {
           <AlertCircleIcon size={20} />
           <div className="do-config-alert__copy">
             <p className="do-config-alert__title">
-              {snapshot.isConfigured ? 'Database error' : 'Supabase not configured'}
+              {snapshot.isConfigured ? 'Database error' : 'Connection required'}
             </p>
             <p>{snapshot.error}</p>
           </div>
@@ -226,7 +226,7 @@ export function DoTargetsPage() {
             <p className="empty-state__desc">
               {snapshot.isConfigured
                 ? 'Add or assign agents under Manage Agents to configure monthly targets.'
-                : 'Connect Supabase to load agents and manage monthly targets.'}
+                : 'Connect the database to load agents and manage monthly targets.'}
             </p>
           </div>
         </div>
