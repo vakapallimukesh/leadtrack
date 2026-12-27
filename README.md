@@ -158,9 +158,9 @@ npm run preview   # Preview production build locally (enables service worker tes
 
 ## 9. Deploying to Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2F<YOUR_ORG>%2F<YOUR_REPO>&root-directory=LeadTrack&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Supabase%20project%20URL%20and%20public%20anon%20key)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvakapallimukesh%2Fleadtrack&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Supabase%20project%20URL%20and%20public%20anon%20key)
 
-*(One-click deploy button — replace `<YOUR_ORG>/<YOUR_REPO>` with your GitHub repo URL. Status: **NOT TESTED** until deployed.)*
+*(One-click deploy button — status: **NOT TESTED** until deployed.)*
 
 `LeadTrack/vercel.json` configures SPA rewrites so deep links like `/admin/dos`, `/do/meetings`, `/agent/leads`, and `/analytics` resolve to `index.html`:
 
@@ -174,6 +174,6 @@ npm run preview   # Preview production build locally (enables service worker tes
 
 Steps:
 1. Push the repository to GitHub (confirm `.env.local` is ignored and not committed).
-2. Import the project in Vercel with Root Directory set to `LeadTrack`, Build Command `npm run build`, and Output Directory `dist`.
+2. Import the project in Vercel with Root Directory set to `./` (repository root), Build Command `npm run build`, and Output Directory `dist`.
 3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel Environment Variables.
 4. Deploy and verify login, role dashboards, deep-link reloads, and PWA installability.
