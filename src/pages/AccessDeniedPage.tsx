@@ -41,7 +41,7 @@ export function AccessDeniedPage({
 
       <p className="access-denied__note">
         Security note: Frontend route guards only manage UI navigation. Real
-        authorization will be enforced server-side with Supabase Row Level
+        authorization is enforced server-side with Row Level
         Security in a later phase.
       </p>
 

@@ -46,13 +46,13 @@ export const ROLE_DASHBOARD_CONFIGS: Readonly<
     headerTitle: 'Master Admin Dashboard',
     headerSubtitle: 'Organization-wide CRM preview and team oversight',
     welcomeSubtitle:
-      'Preview organization metrics, Development Officer coverage, and overall lead pipeline health. All figures below are clearly marked illustrative placeholders until Supabase is connected.',
+      'View organization metrics, Development Officer coverage, and overall lead pipeline health.',
     statsHeading: 'Organization Overview',
     emptyPanelTitle: 'System Approvals',
     emptyPanelSubtitle: 'Pending administrative items',
     emptyStateTitle: 'No live approvals connected',
     emptyStateDesc:
-      'Account approvals, role provisioning, and audit logs will connect to Supabase policies in a future phase.',
+      'Account approvals, role provisioning, and audit logs are enforced by server-side access policies.',
     stats: [
       {
         id: 'admin-dos',
@@ -169,7 +169,7 @@ export const ROLE_DASHBOARD_CONFIGS: Readonly<
     headerTitle: 'Development Officer Dashboard',
     headerSubtitle: 'Branch team coordination, reviews, and lead targets',
     welcomeSubtitle:
-      'Monitor your assigned agents, unit lead progression, and review schedules. All values shown are illustrative placeholders for Phase 3 UI testing.',
+      'Monitor your assigned agents, unit lead progression, and review schedules.',
     statsHeading: 'Unit Summary',
     emptyPanelTitle: 'Upcoming Agent Reviews',
     emptyPanelSubtitle: '1:1 review schedule status',
@@ -298,7 +298,7 @@ export const ROLE_DASHBOARD_CONFIGS: Readonly<
     emptyPanelSubtitle: 'Follow-up schedule status',
     emptyStateTitle: 'No live follow-ups connected',
     emptyStateDesc:
-      'Client calls and automated follow-up reminders will appear here once lead management and Supabase storage are added in later phases.',
+      'Client calls and automated follow-up reminders appear here once scheduled.',
     stats: [
       {
         id: 'agent-leads',

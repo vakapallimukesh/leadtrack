@@ -83,7 +83,7 @@ export function ChangePasswordPage({ onPasswordChanged }: ChangePasswordPageProp
           message?: string;
         } | null;
         throw new Error(
-          errBody?.msg ?? errBody?.message ?? 'Failed to update password in Supabase Auth.'
+          errBody?.msg ?? errBody?.message ?? 'Failed to update password.'
         );
       }
 
@@ -144,7 +144,7 @@ export function ChangePasswordPage({ onPasswordChanged }: ChangePasswordPageProp
             <h1 className="auth-hero-title">Protect your account with your own password.</h1>
             <p className="auth-hero-desc">
               Temporary passwords are only for initial access. Your new password is
-              hashed and stored securely by Supabase Auth.
+              hashed and stored securely.
             </p>
           </div>
           <div className="auth-brand-panel__roles">

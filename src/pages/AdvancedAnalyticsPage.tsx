@@ -324,8 +324,8 @@ export function AdvancedAnalyticsPage() {
           </h2>
           <p className="admin-banner__desc">
             {isDo
-              ? 'Filtered strictly to your assigned agents and team records via Supabase RLS. Click any KPI number to inspect matching leads and export CSV.'
-              : 'Calculated live from authorized Supabase records across leads, follow-ups, and meetings. Click any KPI number to inspect matching leads and export CSV.'}
+              ? 'Filtered strictly to your assigned agents and team records. Click any KPI number to inspect matching leads and export CSV.'
+              : 'Calculated live from authorized records across leads, follow-ups, and meetings. Click any KPI number to inspect matching leads and export CSV.'}
           </p>
         </div>
         <div className="agent-filter-group">

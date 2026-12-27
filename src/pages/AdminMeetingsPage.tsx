@@ -310,7 +310,7 @@ export function AdminMeetingsPage({ globalSearch = '' }: AdminMeetingsPageProps)
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · Organization-Wide</span>
+            <span className="admin-dev-tag">Organization-Wide</span>
           </div>
           <h2 className="admin-banner__title">Meeting Requests</h2>
           <p className="admin-banner__desc">
@@ -448,7 +448,7 @@ export function AdminMeetingsPage({ globalSearch = '' }: AdminMeetingsPageProps)
         {isLoading ? (
           <div className="admin-loading" role="status" aria-live="polite">
             <span className="admin-spinner" aria-hidden="true" />
-            <span>Loading meeting requests from Supabase...</span>
+            <span>Loading meeting requests...</span>
           </div>
         ) : filteredMeetings.length > 0 ? (
           <div className="admin-table-wrap">

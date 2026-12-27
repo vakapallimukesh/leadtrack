@@ -201,13 +201,9 @@ export function DoDashboardPage({
       <section className="welcome-banner" aria-labelledby="do-welcome-heading">
         <div className="welcome-banner__copy">
           <div className="welcome-banner__badges">
-            <StatusBadge
-              label="Development Officer · Phase 5"
-              tone="primary"
-              showIndicator
-            />
+            <StatusBadge label="Development Officer" tone="primary" showIndicator />
             <span className="welcome-banner__phase">
-              Supabase · IST ({formatIstMonthLabel(monthKey)})
+              IST ({formatIstMonthLabel(monthKey)})
             </span>
           </div>
           <h2 id="do-welcome-heading" className="welcome-banner__title">
@@ -215,7 +211,7 @@ export function DoDashboardPage({
           </h2>
           <p className="welcome-banner__message">
             Track your assigned agents, monthly targets, meeting requests, and
-            live performance calculated strictly from Supabase database records.
+            live team performance in real time.
           </p>
         </div>
 
@@ -280,8 +276,8 @@ export function DoDashboardPage({
           <div className="do-config-alert__copy">
             <p className="do-config-alert__title">
               {snapshot.isConfigured
-                ? 'Unable to load Supabase records'
-                : 'Supabase connection required'}
+                ? 'Unable to load records'
+                : 'Database connection required'}
             </p>
             <p>{snapshot.error}</p>
           </div>
@@ -291,7 +287,7 @@ export function DoDashboardPage({
       {isLoading ? (
         <div className="admin-loading" role="status" aria-live="polite">
           <span className="admin-spinner" aria-hidden="true" />
-          <span>Loading live Development Officer data from Supabase...</span>
+          <span>Loading Development Officer data...</span>
         </div>
       ) : (
         <>

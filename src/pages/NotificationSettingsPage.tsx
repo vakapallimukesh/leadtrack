@@ -104,7 +104,7 @@ export function NotificationSettingsPage() {
         <span>
           <strong>Email delivery is not configured yet.</strong> Only in-app notifications
           are active. Email notifications remain disabled until a secure external email
-          provider (e.g., Resend / SendGrid / SMTP) is connected to Supabase Edge Functions.
+          provider (e.g., Resend / SendGrid / SMTP) is connected.
         </span>
       </div>
 

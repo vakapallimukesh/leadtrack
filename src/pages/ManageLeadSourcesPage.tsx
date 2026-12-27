@@ -148,7 +148,7 @@ export function ManageLeadSourcesPage() {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · Admin Managed</span>
+            <span className="admin-dev-tag">Admin Managed</span>
           </div>
           <h2 className="admin-banner__title">Lead Sources</h2>
           <p className="admin-banner__desc">

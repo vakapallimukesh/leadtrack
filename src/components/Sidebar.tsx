@@ -148,8 +148,8 @@ export function Sidebar({
             </p>
             <p className="sidebar__phase-desc">
               {user
-                ? 'Supabase backend · RLS enabled'
-                : 'Sign in with Supabase to continue'}
+                ? 'Role-based CRM workspace'
+                : 'Sign in to continue'}
             </p>
           </div>
 

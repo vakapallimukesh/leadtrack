@@ -177,7 +177,7 @@ export function AgentProfilePage() {
           <div>
             <h3 className="panel__title">Change My Password</h3>
             <p className="panel__subtitle">
-              Update your account password securely via Supabase Auth (minimum 8 characters).
+              Update your account password securely (minimum 8 characters).
             </p>
           </div>
           <button

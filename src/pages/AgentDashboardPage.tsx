@@ -197,9 +197,9 @@ export function AgentDashboardPage({
       <section className="welcome-banner" aria-labelledby="agent-welcome-heading">
         <div className="welcome-banner__copy">
           <div className="welcome-banner__badges">
-            <StatusBadge label="Agent · Phase 6" tone="primary" showIndicator />
+            <StatusBadge label="Agent" tone="primary" showIndicator />
             <span className="welcome-banner__phase">
-              Supabase · IST ({formatIstMonthLabel(monthKey)})
+              IST ({formatIstMonthLabel(monthKey)})
             </span>
           </div>
           <h2 id="agent-welcome-heading" className="welcome-banner__title">
@@ -207,8 +207,7 @@ export function AgentDashboardPage({
           </h2>
           <p className="welcome-banner__message">
             Manage your customer leads, pipeline stages, follow-ups, and DO
-            meetings. All figures are calculated live from your own Supabase
-            records.
+            meetings. All figures are calculated live from your records.
           </p>
         </div>
 
@@ -245,7 +244,7 @@ export function AgentDashboardPage({
           <AlertCircleIcon size={18} />
           <div>
             <strong>
-              {snapshot.isConfigured ? 'Database error' : 'Supabase configuration required'}
+              {snapshot.isConfigured ? 'Database error' : 'Connection required'}
             </strong>
             <p>{snapshot.error}</p>
           </div>
@@ -300,7 +299,7 @@ export function AgentDashboardPage({
       {isLoading ? (
         <div className="admin-loading" role="status" aria-live="polite">
           <span className="admin-spinner" aria-hidden="true" />
-          <span>Loading your Agent Dashboard from Supabase...</span>
+          <span>Loading your Agent Dashboard...</span>
         </div>
       ) : (
         <>
@@ -327,7 +326,7 @@ export function AgentDashboardPage({
                   Lead Pipeline Overview
                 </h2>
                 <p className="panel__subtitle">
-                  Using Phase 4 configured stages from Supabase
+                  Using your configured pipeline stages
                 </p>
               </div>
               <button
@@ -363,7 +362,7 @@ export function AgentDashboardPage({
               <div className="empty-state empty-state--compact">
                 <p className="empty-state__title">No lead stages loaded</p>
                 <p className="empty-state__desc">
-                  Ensure Phase 4/6 lead_stages are configured in Supabase.
+                  No active lead stages have been configured yet.
                 </p>
               </div>
             )}

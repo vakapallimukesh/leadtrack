@@ -43,7 +43,7 @@ export function MainLayout({ children }: MainLayoutProps) {
             <strong>{APP_METADATA.name}</strong> — {APP_METADATA.subtitle}
           </p>
           <p className="site-footer__meta">
-            {APP_METADATA.projectLabel} · Phase 1 Starter
+            {APP_METADATA.projectLabel}
           </p>
         </div>
       </footer>

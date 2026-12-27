@@ -15,7 +15,7 @@ export const APP_METADATA: AppMetadata = {
   name: 'LeadTrack',
   subtitle: 'Smart Lead Management System',
   projectLabel: 'Bluconn Internship · Round 2',
-  phaseLabel: 'Phase 4 · Master Admin',
+  phaseLabel: 'Lead Management CRM',
   welcomeTitle: 'Welcome to LeadTrack',
   welcomeMessage:
     'Your workspace foundation is ready. Built with React, TypeScript in strict mode, and Vite, this starter application establishes a clean, scalable architecture designed to grow smoothly across upcoming development phases.',
@@ -153,7 +153,7 @@ export const DO_NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'do-agents',
     label: 'My Agents',
-    description: 'Manage agents assigned to your DO unit via Supabase',
+    description: 'Manage agents assigned to your DO unit',
     icon: 'user-check',
     group: 'main',
   },
@@ -202,7 +202,7 @@ export const DO_NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'overview',
     label: 'Project Overview',
-    description: 'Phase 1 welcome screen and project foundation',
+    description: 'Welcome screen and workspace overview',
     icon: 'home',
     group: 'workspace',
   },
@@ -233,7 +233,7 @@ export const AGENT_NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'agent-pipeline',
     label: 'Lead Pipeline',
-    description: 'Kanban board and stage management across Phase 4 stages',
+    description: 'Kanban board and stage management across configured stages',
     icon: 'layers',
     group: 'main',
   },
@@ -278,7 +278,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'overview',
     label: 'Overview',
-    description: 'Phase 1 welcome screen and project foundation',
+    description: 'Welcome screen and workspace overview',
     icon: 'home',
     group: 'main',
   },
@@ -439,7 +439,7 @@ export const QUICK_ACTIONS: readonly QuickActionItem[] = [
 export const SAMPLE_NOTIFICATIONS: readonly NotificationItem[] = [
   {
     id: 'notif-1',
-    title: 'Phase 2 UI Ready',
+    title: 'Workspace Ready',
     message: 'Sidebar, header, stat cards, and responsive drawer are active.',
     time: 'Just now',
     unread: true,
@@ -453,7 +453,7 @@ export const SAMPLE_NOTIFICATIONS: readonly NotificationItem[] = [
   },
   {
     id: 'notif-3',
-    title: 'Phase 1 Preserved',
+    title: 'Overview Available',
     message: 'Visit Overview in the sidebar anytime to view the original welcome page.',
     time: 'Today',
     unread: false,
@@ -503,7 +503,7 @@ export const SECTION_PLACEHOLDERS: Readonly<
     plannedFeatures: [
       'Filterable prospect directory with status stages',
       'Lead creation, assignment, and follow-up notes',
-      'Supabase database integration in a later phase',
+      'Secure cloud database integration',
     ],
   },
   meetings: {
@@ -539,7 +539,7 @@ export const SECTION_PLACEHOLDERS: Readonly<
     title: 'Reports',
     heading: 'Reports will appear once live data is available',
     description:
-      'No live analytics are generated during Phase 2. This section will host clear conversion summaries and exportable performance reports later.',
+      'This section hosts clear conversion summaries and exportable performance reports.',
     plannedPhase: 'Planned · Future Phase',
     icon: 'reports',
     plannedFeatures: [
@@ -553,7 +553,7 @@ export const SECTION_PLACEHOLDERS: Readonly<
     title: 'Settings',
     heading: 'Workspace settings preview',
     description:
-      'Account preferences, notification controls, and authentication settings are intentionally disabled during Phase 2 UI setup.',
+      'Account preferences, notification controls, and authentication settings.',
     plannedPhase: 'Planned · Future Phase',
     icon: 'settings',
     plannedFeatures: [

@@ -93,7 +93,7 @@ export function AgentPerformancePage() {
         <div className="admin-banner__copy">
           <h2 className="admin-banner__title">My Performance &amp; Targets</h2>
           <p className="admin-banner__desc">
-            Real-time metrics calculated from your own Supabase records and compared
+            Real-time metrics calculated from your records and compared
             against the monthly targets assigned by your Development Officer.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function AgentPerformancePage() {
               Monthly Target Achievement — {formatIstMonthLabel(monthKey)} (IST)
             </h3>
             <p className="panel__subtitle">
-              Connected to Phase 5 monthly_targets table
+              Monthly target comparison
             </p>
           </div>
         </div>

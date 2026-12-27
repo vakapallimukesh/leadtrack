@@ -49,7 +49,7 @@ export function NotificationsPage({ onNavigate }: NotificationsPageProps) {
         <div className="admin-banner__copy">
           <h2 className="admin-banner__title">Notification Center</h2>
           <p className="admin-banner__desc">
-            Centralized, role-scoped alerts from Supabase. You currently have{' '}
+            Centralized, role-scoped alerts. You currently have{' '}
             <strong>{unreadCount}</strong> unread notification
             {unreadCount === 1 ? '' : 's'}.
           </p>

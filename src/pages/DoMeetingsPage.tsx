@@ -153,7 +153,7 @@ export function DoMeetingsPage({ globalSearch = '' }: DoMeetingsPageProps) {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · IST Scheduling</span>
+            <span className="admin-dev-tag">IST Scheduling</span>
           </div>
           <h2 className="admin-banner__title">Meeting Management</h2>
           <p className="admin-banner__desc">
@@ -171,7 +171,7 @@ export function DoMeetingsPage({ globalSearch = '' }: DoMeetingsPageProps) {
           <AlertCircleIcon size={20} />
           <div className="do-config-alert__copy">
             <p className="do-config-alert__title">
-              {snapshot.isConfigured ? 'Database error' : 'Supabase not configured'}
+              {snapshot.isConfigured ? 'Database error' : 'Connection required'}
             </p>
             <p>{snapshot.error}</p>
           </div>
@@ -214,7 +214,7 @@ export function DoMeetingsPage({ globalSearch = '' }: DoMeetingsPageProps) {
         {isLoading ? (
           <div className="admin-loading" role="status" aria-live="polite">
             <span className="admin-spinner" aria-hidden="true" />
-            <span>Loading meeting requests from Supabase...</span>
+            <span>Loading meeting requests...</span>
           </div>
         ) : filteredMeetings.length > 0 ? (
           <div className="admin-table-wrap">
@@ -307,7 +307,7 @@ export function DoMeetingsPage({ globalSearch = '' }: DoMeetingsPageProps) {
             <p className="empty-state__desc">
               {snapshot.isConfigured
                 ? 'Assigned agent meeting requests will appear here once submitted.'
-                : 'Connect Supabase to view and manage meeting requests.'}
+                : 'Connect the database to view and manage meeting requests.'}
             </p>
           </div>
         )}

@@ -171,7 +171,7 @@ export function ManageDosPage({ globalSearch = '' }: ManageDosPageProps) {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · RLS Protected</span>
+            <span className="admin-dev-tag">Account Management</span>
           </div>
           <h2 className="admin-banner__title">Development Officer Management</h2>
           <p className="admin-banner__desc">

@@ -204,7 +204,7 @@ export function ManageAgentsPage({ globalSearch = '' }: ManageAgentsPageProps) {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Supabase · Atomic Reassignment</span>
+            <span className="admin-dev-tag">Team Management</span>
           </div>
           <h2 className="admin-banner__title">Agents Directory</h2>
           <p className="admin-banner__desc">

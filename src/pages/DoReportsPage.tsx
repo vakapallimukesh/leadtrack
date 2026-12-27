@@ -87,11 +87,11 @@ export function DoReportsPage() {
       <section className="admin-banner">
         <div className="admin-banner__copy">
           <div className="admin-banner__eyebrow">
-            <span className="admin-dev-tag">Live Supabase Analytics · IST</span>
+            <span className="admin-dev-tag">Team Analytics · IST</span>
           </div>
           <h2 className="admin-banner__title">Reports &amp; Performance Analytics</h2>
           <p className="admin-banner__desc">
-            Agent-wise monthly performance calculated directly from Supabase
+            Agent-wise monthly performance calculated directly from live
             records for {formatIstMonthLabel(monthKey)} (IST). No estimated or
             invented values are displayed.
           </p>
@@ -119,7 +119,7 @@ export function DoReportsPage() {
           <AlertCircleIcon size={20} />
           <div className="do-config-alert__copy">
             <p className="do-config-alert__title">
-              {snapshot.isConfigured ? 'Database error' : 'Supabase not configured'}
+              {snapshot.isConfigured ? 'Database error' : 'Connection required'}
             </p>
             <p>{snapshot.error}</p>
           </div>
@@ -350,7 +350,7 @@ export function DoReportsPage() {
             <p className="empty-state__desc">
               {snapshot.isConfigured
                 ? 'No assigned agents or activity records were found for this month.'
-                : 'Connect Supabase to generate live performance reports.'}
+                : 'Connect the database to generate live performance reports.'}
             </p>
           </div>
         </div>
