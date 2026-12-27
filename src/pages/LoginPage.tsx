@@ -10,7 +10,6 @@ import {
   ArrowRightIcon,
   EyeIcon,
   EyeOffIcon,
-  ShieldIcon,
 } from '../components/Icons';
 import './LoginPage.css';
 
@@ -152,50 +151,7 @@ export function LoginPage({ notice, onLoginSuccess }: LoginPageProps) {
               </div>
 
               <InsuranceShieldScene />
-
-              <ul className="auth-role-highlights" role="list">
-                <li className="auth-role-highlights__item">
-                  <span className="auth-role-highlights__icon" aria-hidden="true">
-                    <ShieldIcon size={14} />
-                  </span>
-                  <div>
-                    <p className="auth-role-highlights__title">Master Admin</p>
-                    <p className="auth-role-highlights__desc">
-                      Organization overview &amp; officer management
-                    </p>
-                  </div>
-                </li>
-                <li className="auth-role-highlights__item">
-                  <span className="auth-role-highlights__icon" aria-hidden="true">
-                    <ShieldIcon size={14} />
-                  </span>
-                  <div>
-                    <p className="auth-role-highlights__title">
-                      Development Officer (DO)
-                    </p>
-                    <p className="auth-role-highlights__desc">
-                      Team roster, meetings &amp; unit targets
-                    </p>
-                  </div>
-                </li>
-                <li className="auth-role-highlights__item">
-                  <span className="auth-role-highlights__icon" aria-hidden="true">
-                    <ShieldIcon size={14} />
-                  </span>
-                  <div>
-                    <p className="auth-role-highlights__title">Agent</p>
-                    <p className="auth-role-highlights__desc">
-                      Personal pipeline &amp; daily follow-ups
-                    </p>
-                  </div>
-                </li>
-              </ul>
             </div>
-
-            <p className="auth-brand-panel__footer">
-              {APP_METADATA.projectLabel} · Powered by Supabase Auth and
-              PostgreSQL Row Level Security.
-            </p>
           </div>
         </aside>
 

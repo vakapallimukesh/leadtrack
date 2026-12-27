@@ -36,7 +36,8 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: center;
+    align-items: center;
     gap: var(--space-5);
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -45,8 +46,9 @@
   .auth-brand-panel__top {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    max-inline-size: 32rem;
+    gap: var(--space-5);
+    inline-size: 100%;
+    max-inline-size: 30rem;
     min-inline-size: 0;
   }
 
@@ -99,9 +101,9 @@
   /* 3D Shield & Family Illustration */
   .auth-hero-3d {
     inline-size: 100%;
-    max-inline-size: 27rem;
-    aspect-ratio: 420 / 290;
-    margin-block: var(--space-1);
+    max-inline-size: 30rem;
+    aspect-ratio: 420 / 310;
+    margin-block: var(--space-2);
   }
 
   .auth-hero-3d__card {
@@ -153,62 +155,6 @@
   @keyframes lt-drift-b {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(5px); }
-  }
-
-  /* Compact soft-glass role cards */
-  .auth-role-highlights {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.6rem;
-  }
-
-  .auth-role-highlights__item {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
-    padding: 0.65rem 0.7rem;
-    border-radius: var(--radius-md);
-    background-color: rgb(255 255 255 / 0.56);
-    border: 1px solid rgb(255 255 255 / 0.82);
-    box-shadow: 0 8px 20px -14px rgb(15 42 82 / 0.28);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    min-inline-size: 0;
-  }
-
-  .auth-role-highlights__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 1.65rem;
-    block-size: 1.65rem;
-    border-radius: var(--radius-sm);
-    background: linear-gradient(135deg, #2563eb, #0284c7);
-    color: #ffffff;
-    flex-shrink: 0;
-  }
-
-  .auth-role-highlights__title {
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1.25;
-    color: #0f2a52;
-  }
-
-  .auth-role-highlights__desc {
-    font-size: 0.68rem;
-    color: #1e3a5f;
-    line-height: 1.35;
-  }
-
-  .auth-brand-panel__footer {
-    max-inline-size: 32rem;
-    font-size: var(--text-xs);
-    line-height: 1.5;
-    color: #1e3a5f;
-    border-block-start: 1px solid rgb(15 42 82 / 0.14);
-    padding-block-start: var(--space-3);
   }
 
   /* Right login card panel */
@@ -570,27 +516,12 @@
       margin-inline: auto;
     }
 
-    .auth-brand-panel__footer {
-      display: none;
-    }
-
     .auth-card__mobile-brand {
       display: none;
     }
   }
 
   @media (max-width: 30rem) {
-    .auth-role-highlights {
-      grid-template-columns: 1fr;
-      gap: 0.45rem;
-    }
-
-    .auth-role-highlights__item {
-      flex-direction: row;
-      align-items: center;
-      padding: 0.55rem 0.65rem;
-    }
-
     .auth-hero-3d {
       max-inline-size: 100%;
     }
