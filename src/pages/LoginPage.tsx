@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { getSupabaseConfig } from '../lib/supabaseConfig';
 import { APP_METADATA } from '../utils/constants';
 import { useAuth } from '../hooks/useAuth';
 import { BrandMark } from '../components/BrandMark';
+import { InsuranceShieldScene } from '../components/InsuranceShieldScene';
 import {
   AlertCircleIcon,
   ArrowRightIcon,
@@ -12,6 +13,8 @@ import {
   ShieldIcon,
 } from '../components/Icons';
 import './LoginPage.css';
+
+const Aurora = lazy(() => import('../components/reactbits/Aurora'));
 
 interface LoginPageProps {
   readonly notice?: string | null;
@@ -34,6 +37,25 @@ export function LoginPage({ notice, onLoginSuccess }: LoginPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      setReducedMotion(mq.matches);
+      const onMotion = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+      mq.addEventListener('change', onMotion);
+      const onVis = () => setTabHidden(document.hidden);
+      document.addEventListener('visibilitychange', onVis);
+      return () => {
+        mq.removeEventListener('change', onMotion);
+        document.removeEventListener('visibilitychange', onVis);
+      };
+    }
+    return undefined;
+  }, []);
 
   const validate = (): FieldErrors => {
     const errors: { email?: string; password?: string } = {};
@@ -89,74 +111,92 @@ export function LoginPage({ notice, onLoginSuccess }: LoginPageProps) {
     <div className="auth-page">
       <div className="auth-shell">
         <aside className="auth-brand-panel" aria-label="About LeadTrack">
-          <div className="auth-brand-panel__top">
-            <div className="auth-brand-lockup">
-              <BrandMark size={40} decorative />
-              <div className="auth-brand-lockup__text">
-                <span className="auth-brand-lockup__name">
-                  {APP_METADATA.name}
-                </span>
-                <span className="auth-brand-lockup__sub">
-                  {APP_METADATA.subtitle}
-                </span>
-              </div>
-            </div>
-
-            <div className="auth-brand-copy">
-              <span className="auth-brand-pill">Phase 3 · Auth Preview</span>
-              <h2 className="auth-brand-copy__title">
-                Role-based access for every CRM team tier.
-              </h2>
-              <p className="auth-brand-copy__desc">
-                Sign in to preview dedicated dashboards for Master Admin,
-                Development Officer (DO), and Agent roles using a clean,
-                Supabase-ready authentication architecture.
-              </p>
-            </div>
-
-            <ul className="auth-role-highlights" role="list">
-              <li className="auth-role-highlights__item">
-                <span className="auth-role-highlights__icon" aria-hidden="true">
-                  <ShieldIcon size={16} />
-                </span>
-                <div>
-                  <p className="auth-role-highlights__title">Master Admin</p>
-                  <p className="auth-role-highlights__desc">
-                    Organization overview and officer coordination
-                  </p>
-                </div>
-              </li>
-              <li className="auth-role-highlights__item">
-                <span className="auth-role-highlights__icon" aria-hidden="true">
-                  <ShieldIcon size={16} />
-                </span>
-                <div>
-                  <p className="auth-role-highlights__title">
-                    Development Officer (DO)
-                  </p>
-                  <p className="auth-role-highlights__desc">
-                    Branch roster, agent reviews, and unit targets
-                  </p>
-                </div>
-              </li>
-              <li className="auth-role-highlights__item">
-                <span className="auth-role-highlights__icon" aria-hidden="true">
-                  <ShieldIcon size={16} />
-                </span>
-                <div>
-                  <p className="auth-role-highlights__title">Agent</p>
-                  <p className="auth-role-highlights__desc">
-                    Personal lead pipeline and daily follow-ups
-                  </p>
-                </div>
-              </li>
-            </ul>
+          <div className="auth-brand-panel__aurora" aria-hidden="true">
+            {!reducedMotion && (
+              <Suspense fallback={null}>
+                <Aurora
+                  colorStops={['#7DD3FC', '#38BDF8', '#2563EB']}
+                  amplitude={0.85}
+                  blend={0.62}
+                  speed={0.42}
+                  lightMode={true}
+                  opacity={0.78}
+                  paused={tabHidden}
+                  dpr={1.25}
+                />
+              </Suspense>
+            )}
           </div>
 
-          <p className="auth-brand-panel__footer">
-            {APP_METADATA.projectLabel} · Powered by Supabase Auth and
-            PostgreSQL Row Level Security.
-          </p>
+          <div className="auth-brand-panel__content">
+            <div className="auth-brand-panel__top">
+              <div className="auth-brand-lockup">
+                <BrandMark size={38} decorative />
+                <div className="auth-brand-lockup__text">
+                  <span className="auth-brand-lockup__name">
+                    {APP_METADATA.name}
+                  </span>
+                  <span className="auth-brand-lockup__sub">
+                    {APP_METADATA.subtitle}
+                  </span>
+                </div>
+              </div>
+
+              <div className="auth-brand-copy">
+                <h2 className="auth-brand-copy__title">
+                  Protecting every lead, every family.
+                </h2>
+                <p className="auth-brand-copy__desc">
+                  Track leads, meetings and monthly targets.
+                </p>
+              </div>
+
+              <InsuranceShieldScene />
+
+              <ul className="auth-role-highlights" role="list">
+                <li className="auth-role-highlights__item">
+                  <span className="auth-role-highlights__icon" aria-hidden="true">
+                    <ShieldIcon size={14} />
+                  </span>
+                  <div>
+                    <p className="auth-role-highlights__title">Master Admin</p>
+                    <p className="auth-role-highlights__desc">
+                      Organization overview &amp; officer management
+                    </p>
+                  </div>
+                </li>
+                <li className="auth-role-highlights__item">
+                  <span className="auth-role-highlights__icon" aria-hidden="true">
+                    <ShieldIcon size={14} />
+                  </span>
+                  <div>
+                    <p className="auth-role-highlights__title">
+                      Development Officer (DO)
+                    </p>
+                    <p className="auth-role-highlights__desc">
+                      Team roster, meetings &amp; unit targets
+                    </p>
+                  </div>
+                </li>
+                <li className="auth-role-highlights__item">
+                  <span className="auth-role-highlights__icon" aria-hidden="true">
+                    <ShieldIcon size={14} />
+                  </span>
+                  <div>
+                    <p className="auth-role-highlights__title">Agent</p>
+                    <p className="auth-role-highlights__desc">
+                      Personal pipeline &amp; daily follow-ups
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <p className="auth-brand-panel__footer">
+              {APP_METADATA.projectLabel} · Powered by Supabase Auth and
+              PostgreSQL Row Level Security.
+            </p>
+          </div>
         </aside>
 
         <main className="auth-card-panel">
