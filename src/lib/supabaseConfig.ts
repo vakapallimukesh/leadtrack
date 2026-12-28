@@ -31,33 +31,140 @@ export function getSupabaseConfig(): SupabaseEnvConfig {
 }
 
 /**
+ * Reads the stored Supabase Auth session record from localStorage.
+ */
+interface StoredAuthRecord {
+  access_token?: unknown;
+  refresh_token?: unknown;
+  expires_at?: unknown;
+  [key: string]: unknown;
+}
+
+function getAuthStorageKey(): string | null {
+  const { url } = getSupabaseConfig();
+  if (!url) return null;
+  try {
+    const projectRef = new URL(url).hostname.split('.')[0];
+    return projectRef ? `sb-${projectRef}-auth-token` : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredAuthRecord(): StoredAuthRecord | null {
+  if (typeof window === 'undefined') return null;
+  const key = getAuthStorageKey();
+  if (!key) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredAuthRecord;
+  } catch {
+    return null;
+  }
+}
+
+function getExpiresAtMs(expiresAt: unknown): number | null {
+  if (typeof expiresAt === 'number' && Number.isFinite(expiresAt)) {
+    return expiresAt > 1e12 ? expiresAt : expiresAt * 1000;
+  }
+  if (typeof expiresAt === 'string' && expiresAt.trim()) {
+    const parsed = Date.parse(expiresAt);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
+function isTokenExpiredOrExpiring(record: StoredAuthRecord, bufferMs = 60_000): boolean {
+  const expMs = getExpiresAtMs(record.expires_at);
+  if (expMs === null) return false;
+  return expMs <= Date.now() + bufferMs;
+}
+
+let inFlightRefresh: Promise<string | null> | null = null;
+
+async function refreshStoredAccessToken(): Promise<string | null> {
+  if (inFlightRefresh) return inFlightRefresh;
+
+  inFlightRefresh = (async () => {
+    const config = getSupabaseConfig();
+    const key = getAuthStorageKey();
+    const record = readStoredAuthRecord();
+    if (!config.isConfigured || !key || !record) return null;
+    if (typeof record.refresh_token !== 'string' || !record.refresh_token) return null;
+
+    try {
+      const res = await fetch(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: config.anonKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: record.refresh_token }),
+      });
+
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
+        expires_at?: number;
+      };
+      if (!data.access_token) return null;
+
+      const nextExpiresAt =
+        typeof data.expires_at === 'number'
+          ? new Date(data.expires_at * 1000).toISOString()
+          : new Date(Date.now() + (data.expires_in ?? 3600) * 1000).toISOString();
+
+      const updated: StoredAuthRecord = {
+        ...record,
+        access_token: data.access_token,
+        refresh_token: data.refresh_token ?? record.refresh_token,
+        expires_at: nextExpiresAt,
+      };
+      window.localStorage.setItem(key, JSON.stringify(updated));
+      return data.access_token;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    inFlightRefresh = null;
+  });
+
+  return inFlightRefresh;
+}
+
+/**
  * Attempts to read the active Supabase Auth access token from the standard
  * @supabase/supabase-js session storage key, if present in the browser.
  * Falls back to null (unauthenticated / anon key only).
  */
 export function getSupabaseAccessToken(): string | null {
-  if (typeof window === 'undefined') return null;
+  const record = readStoredAuthRecord();
+  if (record && typeof record.access_token === 'string' && record.access_token.length > 0) {
+    return record.access_token;
+  }
+  return null;
+}
 
-  const { url } = getSupabaseConfig();
-  if (!url) return null;
+async function getValidAccessToken(forceRefresh = false): Promise<string | null> {
+  const record = readStoredAuthRecord();
+  if (!record) return null;
 
-  try {
-    const projectRef = new URL(url).hostname.split('.')[0];
-    if (projectRef) {
-      const standardKey = `sb-${projectRef}-auth-token`;
-      const raw = window.localStorage.getItem(standardKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { access_token?: unknown };
-        if (typeof parsed.access_token === 'string' && parsed.access_token.length > 0) {
-          return parsed.access_token;
-        }
-      }
-    }
-  } catch {
-    // Ignore malformed storage or URL errors.
+  const hasAccessToken =
+    typeof record.access_token === 'string' && record.access_token.length > 0;
+
+  if (!forceRefresh && hasAccessToken && !isTokenExpiredOrExpiring(record)) {
+    return record.access_token as string;
   }
 
-  return null;
+  const refreshed = await refreshStoredAccessToken();
+  if (refreshed) return refreshed;
+
+  return hasAccessToken && !isTokenExpiredOrExpiring(record, 0)
+    ? (record.access_token as string)
+    : null;
 }
 
 export interface SupabaseQueryError {
@@ -97,26 +204,36 @@ export async function supabaseRestRequest<T>(
     };
   }
 
-  const accessToken = getSupabaseAccessToken();
-  const headers: Record<string, string> = {
-    apikey: config.anonKey,
-    Authorization: `Bearer ${accessToken ?? config.anonKey}`,
-    'Content-Type': 'application/json',
-  };
-
-  if (options.prefer) {
-    headers.Prefer = options.prefer;
-  }
-
-  try {
+  const doFetch = async (token: string | null) => {
+    const headers: Record<string, string> = {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${token ?? config.anonKey}`,
+      'Content-Type': 'application/json',
+    };
+    if (options.prefer) {
+      headers.Prefer = options.prefer;
+    }
     const response = await fetch(`${config.url}/rest/v1/${path}`, {
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
-
     const text = await response.text();
     const parsed: unknown = text ? JSON.parse(text) : null;
+    return { response, parsed };
+  };
+
+  try {
+    let accessToken = await getValidAccessToken(false);
+    let { response, parsed } = await doFetch(accessToken);
+
+    if (response.status === 401 && readStoredAuthRecord()?.refresh_token) {
+      const refreshed = await getValidAccessToken(true);
+      if (refreshed && refreshed !== accessToken) {
+        accessToken = refreshed;
+        ({ response, parsed } = await doFetch(accessToken));
+      }
+    }
 
     if (!response.ok) {
       const errObj =
@@ -124,15 +241,19 @@ export async function supabaseRestRequest<T>(
           ? (parsed as { message?: string; code?: string; details?: string; hint?: string })
           : null;
 
+      const isExpiredOrAnon =
+        response.status === 401 &&
+        (errObj?.code === '42501' || /jwt|expired/i.test(errObj?.message ?? ''));
+
       return {
         ok: false,
         error: {
           status: response.status,
           code: errObj?.code,
           details: errObj?.details ?? errObj?.hint,
-          message:
-            errObj?.message ??
-            `Supabase request failed with status ${response.status}.`,
+          message: isExpiredOrAnon
+            ? 'Your session has expired. Please sign out and sign in again.'
+            : (errObj?.message ?? `Request failed with status ${response.status}.`),
         },
       };
     }
@@ -174,20 +295,30 @@ export async function supabaseInvokeFunction<T>(
     };
   }
 
-  const accessToken = getSupabaseAccessToken();
-  try {
+  let accessToken = await getValidAccessToken(false);
+  const doCall = async (token: string | null) => {
     const response = await fetch(`${config.url}/functions/v1/${functionName}`, {
       method: 'POST',
       headers: {
         apikey: config.anonKey,
-        Authorization: `Bearer ${accessToken ?? config.anonKey}`,
+        Authorization: `Bearer ${token ?? config.anonKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
     });
-
     const text = await response.text();
     const parsed: unknown = text ? JSON.parse(text) : null;
+    return { response, parsed };
+  };
+  try {
+    let { response, parsed } = await doCall(accessToken);
+    if (response.status === 401 && readStoredAuthRecord()?.refresh_token) {
+      const refreshed = await getValidAccessToken(true);
+      if (refreshed && refreshed !== accessToken) {
+        accessToken = refreshed;
+        ({ response, parsed } = await doCall(accessToken));
+      }
+    }
 
     if (!response.ok) {
       const errObj =
